@@ -3,14 +3,11 @@
 // Purpose: when the user enables "Link opencode sessions" in settings, the
 // session list ALSO shows sessions created by the plain `opencode` CLI, each
 // tagged "[by opencode]" on the right of the row. Read-only: we never write to
-// the opencode DB, and we open it with immutable=1 so a locked/hot WAL can
-// never corrupt reads or block the opencode process. If opencode is uninstalled
-// or its DB is missing, everything degrades to "no linked sessions".
+// the opencode DB. If opencode is uninstalled, its DB is missing, or its
+// schema is not one we know, everything degrades to "no linked sessions".
 //
-// This module is deliberately dependency-free (reads the sqlite file via the
-// node:fs + a tiny header-safe json export) because the TUI runs inside a
-// compiled bun binary with no sqlite3 native module available. We shell out to
-// `sqlite3` only when present; otherwise we parse nothing and return [].
+// We shell out to the `sqlite3` CLI only when present; every failure path
+// returns an empty list, so linking can never break the TUI.
 
 import { existsSync } from "node:fs"
 import { homedir } from "node:os"
@@ -30,27 +27,39 @@ function sqliteAvailable(): boolean {
   return process.env.EISEN_LINK_SQLITE === "0" ? false : true
 }
 
-// Read linked sessions by asking the `sqlite3` CLI for JSON. `immutable=1`
-// keeps us from locking opencode's live DB; errors return an empty list.
+// Read linked sessions by asking the `sqlite3` CLI for JSON. Both the current
+// opencode schema (session_v2, where the title falls back to the slug) and
+// the legacy v1 schema (session) are supported; anything else links nothing.
 export function readLinkedSessions(limit = 50): LinkedSession[] {
   if (process.env.EISEN_LINK_OPENCODE === "0") return []
   const file = dbPath()
   if (!existsSync(file)) return []
   if (!sqliteAvailable()) return []
   const { execFileSync } = require("node:child_process") as typeof import("node:child_process")
-  const sql = `select id, coalesce(title,'') as title, time_updated, coalesce(directory,'') as directory, coalesce(project_id,'') as project_id from session order by time_updated desc limit ${limit};`
-  try {
-    const out = execFileSync("sqlite3", ["-json", file, sql], {
+  const run = (sql: string) =>
+    execFileSync("sqlite3", ["-json", file, sql], {
       encoding: "utf8",
       timeout: 2000,
       maxBuffer: 8 * 1024 * 1024,
       env: { ...process.env },
     }).trim()
+  try {
+    // Which schema does this DB speak? session_v2 is current, session is v1.
+    const tables = run("select name from sqlite_master where type = 'table'")
+    let schema: "v2" | "v1" | undefined
+    if (tables.includes("session_v2")) schema = "v2"
+    else if (tables.includes('"session"')) schema = "v1"
+    if (schema === undefined) return []
+    const sql =
+      schema === "v2"
+        ? `select id, coalesce(nullif(title, ''), slug, '') as title, time_updated, coalesce(directory, '') as directory, coalesce(project_id, '') as project_id from session_v2 order by time_updated desc limit ${limit};`
+        : `select id, coalesce(title, '') as title, time_updated, coalesce(directory, '') as directory, coalesce(project_id, '') as project_id from session order by time_updated desc limit ${limit};`
+    const out = run(sql)
     if (!out) return []
     const rows = JSON.parse(out) as LinkedSession[]
     return Array.isArray(rows) ? rows : []
   } catch {
-    // sqlite3 missing, DB locked, or corrupted — linking must never break the TUI
+    // sqlite3 missing, DB locked, or an unknown schema — linking must never break the TUI
     return []
   }
 }
