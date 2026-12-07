@@ -45,7 +45,7 @@ function providerIconsPlugin() {
 }
 
 async function fetchProviderIcons() {
-  const url = process.env.EISENCODE_MODELS_URL || "https://eisencode.waivy.dev/api/models-dev"
+  const url = process.env.EISENCODE_MODELS_URL || "https://eisencode.tech/api/models-dev"
 
   const providers = await fetch(`${url}/api.json`)
     .then((res) => res.json())

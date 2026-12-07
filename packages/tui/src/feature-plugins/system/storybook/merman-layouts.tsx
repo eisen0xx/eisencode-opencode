@@ -14,7 +14,7 @@ const fixtures = [
   Client[Eisencode client]
 
   subgraph CF[Cloudflare]
-    DNS[eisencode.waivy.dev]
+    DNS[eisencode.tech]
     Web[Console frontend Worker]
     Proxy[Console API proxy Worker]
     Infer[inference-next Worker]

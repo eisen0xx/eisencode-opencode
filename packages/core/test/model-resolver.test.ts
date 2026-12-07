@@ -1260,7 +1260,7 @@ describe("ModelResolver", () => {
       model(Provider.aisdk("@openrouter/ai-sdk-provider"), {
         settings: {
           appName: "eisencode",
-          appUrl: "https://eisencode.waivy.dev",
+          appUrl: "https://eisencode.tech",
           extraBody: { transforms: ["middle-out"], provider: { sort: "price" } },
         },
         headers: { "X-OpenRouter-Title": "Custom" },
@@ -1272,7 +1272,7 @@ describe("ModelResolver", () => {
           Effect.succeed({
             model: (modelID, settings) => {
               expect(settings.headers).toEqual({
-                "HTTP-Referer": "https://eisencode.waivy.dev",
+                "HTTP-Referer": "https://eisencode.tech",
                 "X-OpenRouter-Title": "Custom",
               })
               expect(settings.body).toEqual({

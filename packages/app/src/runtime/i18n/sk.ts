@@ -696,7 +696,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} ďalších",
   "settings.about.firstPublished": "Prvýkrát publikované v Missouri, USA",
   "settings.about.firstIllustrated": "Prvýkrát ilustrovaný v Londýne, Anglicko",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode, kódovací agent s otvoreným zdrojovým kódom",
   "settings.about.trademark": "Eisencode je registrovaná ochranná známka spoločnosti Anomaly Innovations, Inc.",
   "settings.about.typeset": "typová súprava v Inter a IBM Plex Mono",

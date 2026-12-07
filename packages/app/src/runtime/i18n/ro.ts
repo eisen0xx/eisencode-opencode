@@ -676,7 +676,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} de alți colaboratori",
   "settings.about.firstPublished": "Prima dată publicată în Missouri, SUA",
   "settings.about.firstIllustrated": "Ilustrat pentru prima dată la Londra, Anglia",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode, agentul de codare open source",
   "settings.about.trademark": "Eisencode este o marcă înregistrată a Anomaly Innovations, Inc.",
   "settings.about.typeset": "Compoziție în Inter și IBM Plex Mono",

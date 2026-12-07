@@ -149,7 +149,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} andere",
   "settings.about.firstPublished": "Voor het eerst gepubliceerd in Missouri, VS",
   "settings.about.firstIllustrated": "Voor het eerst geïllustreerd in Londen, Engeland",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode, de open-source programmeeragent",
   "settings.about.trademark": "Eisencode is een geregistreerd handelsmerk van Anomaly Innovations, Inc.",
   "settings.about.typeset": "Opgemaakt in Inter en IBM Plex Mono",

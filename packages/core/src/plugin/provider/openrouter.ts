@@ -9,7 +9,7 @@ export const OpenRouterPlugin = define({
       for (const item of evt.list()) {
         if (item.provider.package !== "@eisencode/ai/providers/openrouter") continue
         evt.update(item.provider.id, (provider) => {
-          provider.headers = { ...provider.headers, "HTTP-Referer": "https://eisencode.waivy.dev/", "X-Title": "eisencode" }
+          provider.headers = { ...provider.headers, "HTTP-Referer": "https://eisencode.tech/", "X-Title": "eisencode" }
         })
       }
     })

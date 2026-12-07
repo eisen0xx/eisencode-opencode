@@ -1039,7 +1039,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} others",
   "settings.about.firstPublished": "First published in Missouri, USA",
   "settings.about.firstIllustrated": "First illustrated in London, England",
-  "settings.about.website": "eisencode.waivy.dev",
+  "settings.about.website": "eisencode.tech",
   "settings.about.description": "eisencode, the open source coding agent",
   "settings.about.trademark": "Eisencode is a registered trademark of Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typeset in Inter and IBM Plex Mono",

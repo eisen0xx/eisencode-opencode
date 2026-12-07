@@ -669,7 +669,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} ផ្សេងទៀត។",
   "settings.about.firstPublished": "បោះពុម្ព​លើក​ដំបូង​នៅ​រដ្ឋ Missouri សហរដ្ឋ​អាមេរិក",
   "settings.about.firstIllustrated": "គូរដំបូងនៅទីក្រុងឡុង ប្រទេសអង់គ្លេស",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode ដែលជាភ្នាក់ងារសរសេរកូដប្រភពបើកចំហ",
   "settings.about.trademark": "Eisencode គឺជាពាណិជ្ជសញ្ញាដែលបានចុះបញ្ជីរបស់ Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typeset នៅក្នុង Inter និង IBM Plex Mono",

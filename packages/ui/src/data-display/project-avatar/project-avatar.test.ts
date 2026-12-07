@@ -14,7 +14,7 @@ describe("getProjectAvatarSource", () => {
   test("recognizes the Eisencode repository by its remote-derived project ID", () => {
     const id = createHash("sha1").update("git-remote:github.com/eisen0xx/eisencode-opencode").digest("hex")
 
-    expect(getProjectAvatarSource(id)).toBe("https://eisencode.waivy.dev/favicon.svg")
+    expect(getProjectAvatarSource(id)).toBe("https://eisencode.tech/favicon.svg")
     expect(getProjectAvatarSource(id, { override: "data:custom" })).toBe("data:custom")
     expect(getProjectAvatarSource(id, { color: "blue" })).toBeUndefined()
   })

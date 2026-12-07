@@ -41,7 +41,7 @@ describe("LLMGatewayPlugin", () => {
       yield* addPlugin()
       expect((yield* catalog.get(Provider.ID.make("llmgateway")))?.headers).toEqual({
         Existing: "value",
-        "HTTP-Referer": "https://eisencode.waivy.dev/",
+        "HTTP-Referer": "https://eisencode.tech/",
         "X-Title": "eisencode",
         "X-Source": "eisencode",
       })

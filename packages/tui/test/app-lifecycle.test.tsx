@@ -1917,7 +1917,7 @@ test("free usage limit offers Eisencode Go once per 24h, transitions Subscribe t
                       type: "string",
                       format: "uri",
                       hidden: true,
-                      default: "https://eisencode.waivy.dev/console",
+                      default: "https://eisencode.tech/console",
                     },
                   ],
                 },
@@ -1942,7 +1942,7 @@ test("free usage limit offers Eisencode Go once per 24h, transitions Subscribe t
           data: {
             attemptID: "attempt_go",
             mode: "auto",
-            url: "https://eisencode.waivy.dev/console/device?user_code=GOGO-1234",
+            url: "https://eisencode.tech/console/device?user_code=GOGO-1234",
             instructions: "Enter code: GOGO-1234",
           },
         })
@@ -2015,7 +2015,7 @@ test("free usage limit offers Eisencode Go once per 24h, transitions Subscribe t
   const upsell = setup.captureCharFrame()
   expect(upsell).toMatch(/Top\s+up\s+your\s+eisencode\s+credits\s+at\s+eisencode\s*\.\s*waivy\s*\.\s*dev\s*\/\s*pricing\s+to\s+keep\s+going\./)
   expect(upsell).toMatch(/▀▀▀ *\n *▀▄▄ *\n *▀▄▄/)
-  expect(upsell).toContain("eisencode.waivy.dev/pricing")
+  expect(upsell).toContain("eisencode.tech/pricing")
   expect(upsell).toContain("don't show again")
   expect(upsell).toContain("dismiss")
   expect(upsell).toContain("get credits")
@@ -2103,9 +2103,9 @@ test("free usage limit offers Eisencode Go once per 24h, transitions Subscribe t
   await setup.waitForFrame((frame) => frame.includes("Usage limit reached"))
   setup.mockInput.pressEnter()
   await setup.waitForFrame((frame) => frame.includes("GOGO-1234"))
-  expect(openSpy).toHaveBeenCalledWith("https://eisencode.waivy.dev/pricing")
+  expect(openSpy).toHaveBeenCalledWith("https://eisencode.tech/pricing")
   expect(oauthRequests).toEqual([
-    { methodID: "device", answer: { server: "https://eisencode.waivy.dev/console" } },
+    { methodID: "device", answer: { server: "https://eisencode.tech/console" } },
   ])
   const connectFrame = setup.captureCharFrame()
   expect(connectFrame).toContain("Eisencode Console account")
@@ -2241,7 +2241,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
           data: {
             attemptID: "attempt_no_go",
             mode: "auto",
-            url: "https://eisencode.waivy.dev/console/device?user_code=NOGO-5678",
+            url: "https://eisencode.tech/console/device?user_code=NOGO-5678",
             instructions: "Enter code: NOGO-5678",
           },
         })
@@ -2299,7 +2299,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
   })
   await setup.waitForFrame((frame) => frame.includes("Usage limit reached"))
   setup.mockInput.pressEnter()
-  expect(openSpy).toHaveBeenCalledWith("https://eisencode.waivy.dev/pricing")
+  expect(openSpy).toHaveBeenCalledWith("https://eisencode.tech/pricing")
   await setup.waitForFrame((frame) => frame.includes("Connect an integration"))
   releaseCatalog()
   await setup.waitForFrame((frame) => frame.includes("Waiting for authorization…"))
@@ -2735,7 +2735,7 @@ test("Go usage limit restores the prompt and explains the limit with its reset t
   )
   const frame = setup.captureCharFrame()
   expect(frame).toContain("Switch to a free model with")
-  expect(frame).toContain("https://eisencode.waivy.dev/console/wrk_go_limit/go")
+  expect(frame).toContain("https://eisencode.tech/console/wrk_go_limit/go")
   expect(frame).not.toContain("Error:")
   expect(frame).not.toContain("Usage limit reached")
 })

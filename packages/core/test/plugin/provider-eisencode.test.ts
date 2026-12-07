@@ -153,7 +153,7 @@ describe("EisencodePlugin", () => {
           type: "oauth",
           label: "Eisencode account",
           form: [
-            { key: "server", type: "string", format: "uri", hidden: true, default: "https://eisencode.waivy.dev/console" },
+            { key: "server", type: "string", format: "uri", hidden: true, default: "https://eisencode.tech/console" },
           ],
         },
         { type: "key", label: "API key (service account)" },
@@ -1054,7 +1054,7 @@ describe("EisencodePlugin", () => {
     }),
   )
 
-  it.effect("sends credentials saved with the retired app.eisencode.waivy.dev host to the default Console", () =>
+  it.effect("sends credentials saved with the retired app.eisencode.tech host to the default Console", () =>
     Effect.gen(function* () {
       const credentials = yield* Credential.Service
       const requests: string[] = []
@@ -1064,12 +1064,12 @@ describe("EisencodePlugin", () => {
       })
       yield* credentials.create({
         integrationID: Integration.ID.make("eisen"),
-        value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://app.eisencode.waivy.dev" } }),
+        value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://app.eisencode.tech" } }),
       })
       yield* addPlugin().pipe(Effect.provideService(HttpClient.HttpClient, http))
       yield* drain
 
-      expect(requests).toEqual(["https://eisencode.waivy.dev/console/api/v2/config"])
+      expect(requests).toEqual(["https://eisencode.tech/console/api/v2/config"])
     }),
   )
 
@@ -1398,8 +1398,8 @@ describe("EisencodePlugin", () => {
             new WebSearch.Response({ providerID: WebSearch.ID.make("eisen"), results: [] }),
           )
           expect(requests).toEqual([
-            "https://eisencode.waivy.dev/console/api/v2/config",
-            "https://eisencode.waivy.dev/console/api/websearch",
+            "https://eisencode.tech/console/api/v2/config",
+            "https://eisencode.tech/console/api/websearch",
           ])
         }),
       (server) => Effect.promise(() => server.stop(true)),
@@ -2148,7 +2148,7 @@ describe("EisencodePlugin", () => {
 })
 
 describe("EisencodePlugin with a Console config", () => {
-  const $schema = "https://eisencode.waivy.dev/config.json"
+  const $schema = "https://eisencode.tech/config.json"
   const deny: ConfigPolicy.Info = { action: "tool.use", resource: "shell:*", effect: "deny" }
 
   it.effect("merges the Console response as config, with its policy named after the organization", () =>

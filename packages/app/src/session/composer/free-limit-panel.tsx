@@ -10,7 +10,7 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import type { ModelSelection } from "@/providers/models/selection"
 import { limitResetAt } from "../usage-exceeded-dialogs"
 
-const GO_URL = "https://eisencode.waivy.dev/pricing"
+const GO_URL = "https://eisencode.tech/pricing"
 
 // Eisencode Zen always says when free usage resets; this covers a refusal that doesn't, or a delay out of range.
 const FALLBACK_RESET_MS = 3_600_000

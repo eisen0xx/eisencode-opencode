@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://eisencode.waivy.dev/desktop-theme.json",
+  "$id": "https://eisencode.tech/desktop-theme.json",
   "title": "Eisencode Desktop Theme",
   "description": "A theme definition for the Eisencode desktop application",
   "type": "object",

@@ -20,7 +20,7 @@ export async function generate() {
 
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: "https://eisencode.waivy.dev/config.json",
+    $id: "https://eisencode.tech/config.json",
     type: "object",
     properties: merge(describe(current.properties ?? {}), previous.properties ?? {}),
     additionalProperties: false,

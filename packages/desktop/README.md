@@ -38,7 +38,7 @@ default. `bun dev --download-server <version>` instead downloads that CLI versio
 
 Every push to the `beta` branch publishes Eisencode Beta (`ai.eisencode.desktop.beta`) as version `0.0.0-beta-<run>` to
 the `beta` update channel. Beta publishes only the desktop app; the CLI and SDK packages ship
-from `dev`. Install it from `https://eisencode.waivy.dev/update/api/beta/desktop/eisencode/<asset>`, for example
+from `dev`. Install it from `https://eisencode.tech/update/api/beta/desktop/eisencode/<asset>`, for example
 `eisencode-desktop-mac-arm64.dmg` or `eisencode-desktop-win-x64.exe`. Installed builds update in place on every platform.
 
 ## Startup benchmark

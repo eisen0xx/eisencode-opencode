@@ -24,7 +24,7 @@ const webFetchToolNode = makeLocationNode({
 
 const sessionID = Session.ID.make("ses_webfetch_test")
 const webFetchUserAgent =
-  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Eisencode-User/1.0; +https://eisencode.waivy.dev"
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Eisencode-User/1.0; +https://eisencode.tech"
 const requests: Array<{ readonly url: string; readonly headers: Record<string, string> }> = []
 const assertions: Permission.AssertInput[] = []
 const checks: Permission.AssertInput[] = []

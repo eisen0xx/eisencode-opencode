@@ -9,7 +9,7 @@ import { bearerRouteDefaults, toConfig } from "./settings.js"
 
 // eisencode house provider: one endpoint, one API key, the eisen model series.
 export const id = ProviderID.make("eisen")
-const baseURL = "https://eisencode.waivy.dev/api/v1"
+const baseURL = "https://eisencode.tech/api/v1"
 
 export type Config = Omit<RequestOptions, "providerOptions"> &
   ProviderAuthOption<"optional"> & {

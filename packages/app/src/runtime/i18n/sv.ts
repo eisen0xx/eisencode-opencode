@@ -144,7 +144,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} andra",
   "settings.about.firstPublished": "Först publicerad i Missouri, USA",
   "settings.about.firstIllustrated": "Först illustrerad i London, England",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode, kodningsagenten med öppen källkod",
   "settings.about.trademark": "Eisencode är ett registrerat varumärke som tillhör Anomaly Innovations, Inc.",
   "settings.about.typeset": "Satt med Inter och IBM Plex Mono",

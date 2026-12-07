@@ -36,6 +36,6 @@ describe("inlineCodeKind", () => {
   })
 
   test("detects http urls", () => {
-    expect(inlineCodeKind("https://eisencode.waivy.dev/docs")).toBe("url")
+    expect(inlineCodeKind("https://eisencode.tech/docs")).toBe("url")
   })
 })

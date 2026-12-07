@@ -9,7 +9,7 @@
 
 ## Local Dev
 
-- `eisencode dev web` proxies `https://app.eisencode.waivy.dev`, so local UI/CSS changes will not show there.
+- `eisencode dev web` proxies `https://app.eisencode.tech`, so local UI/CSS changes will not show there.
 - For local UI changes, run the backend and app dev servers separately.
 - Backend (from the repository root): `bun dev serve --port 4096`
 - App (from `packages/app`): `bun dev -- --port 4444`

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://eisencode.waivy.dev/theme.json",
+  "$schema": "https://eisencode.tech/theme.json",
   "defs": {
     "lightRosewater": "#dc8a78",
     "lightFlamingo": "#dd7878",

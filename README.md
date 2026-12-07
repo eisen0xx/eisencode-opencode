@@ -3,7 +3,7 @@
 <div align="center"><img src=".github/assets/eisencode-logo.svg" alt="EISEN CODE" width="430"></div>
 
 eisencode is a coding agent for the terminal, the browser, and the desktop,
-built around the **eisen** model series served from `eisencode.waivy.dev`.
+built around the **eisen** model series served from `eisencode.tech`.
 
 The CLI (`eisencode`), the TUI, and the Electron desktop app all talk to the
 same local server. The `eisen` provider is wired in by default: with a key in
@@ -90,7 +90,7 @@ default.
 
 eisencode reads `eisencode.json` / `eisencode.jsonc` from the project and
 `~/.config/eisencode/` from the home directory. The eisen provider points at
-`https://eisencode.waivy.dev/api/v1` by default and needs no manual setup —
+`https://eisencode.tech/api/v1` by default and needs no manual setup —
 only the key.
 
 

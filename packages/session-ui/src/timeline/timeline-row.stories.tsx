@@ -857,7 +857,7 @@ const UserMessageLinks = {
           {
             id: "msg_story_user_links",
             type: "user",
-            text: "set it up on this pc https://github.com/Hona/mesh, then compare @src/a.ts with (https://eisencode.waivy.dev/docs).",
+            text: "set it up on this pc https://github.com/Hona/mesh, then compare @src/a.ts with (https://eisencode.tech/docs).",
             agents: [],
             files: [
               {

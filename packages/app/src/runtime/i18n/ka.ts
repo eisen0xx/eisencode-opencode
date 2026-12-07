@@ -669,7 +669,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} სხვა",
   "settings.about.firstPublished": "პირველად გამოქვეყნდა მისურიში, აშშ",
   "settings.about.firstIllustrated": "პირველად ილუსტრირდა ლონდონში, ინგლისი",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode, ღია კოდის მქონე კოდირების აგენტი",
   "settings.about.trademark": "Eisencode არის Anomaly Innovations, Inc.-ის რეგისტრირებული სავაჭრო ნიშანი.",
   "settings.about.typeset": "აწყობილია Inter და IBM Plex Mono შრიფტებით",

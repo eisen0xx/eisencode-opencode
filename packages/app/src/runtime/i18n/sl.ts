@@ -695,7 +695,7 @@ export const dict = {
   "settings.about.otherContributor.other": "{{count}} drugih",
   "settings.about.firstPublished": "Prvič objavljeno v Missouriju, ZDA",
   "settings.about.firstIllustrated": "Prvič ilustrirano v Londonu v Angliji",
-  "settings.about.website": "www.eisencode.waivy.dev",
+  "settings.about.website": "www.eisencode.tech",
   "settings.about.description": "Eisencode, odprtokodni agent za kodiranje",
   "settings.about.trademark": "Eisencode je registrirana blagovna znamka Anomaly Innovations, Inc.",
   "settings.about.typeset": "Vrsta v Inter in IBM Plex Mono",

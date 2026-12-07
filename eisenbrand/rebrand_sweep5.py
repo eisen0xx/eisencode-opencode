@@ -65,9 +65,9 @@ def sweep(text):
 
 def main():
     pre_rules = [
-        ("models.opencode.ai", "eisencode.waivy.dev/api/models-dev"),
-        ("console.opencode.ai", "app.eisencode.waivy.dev"),
-        ("app.opencode.ai", "app.eisencode.waivy.dev"),
+        ("models.opencode.ai", "eisencode.tech/api/models-dev"),
+        ("console.opencode.ai", "app.eisencode.tech"),
+        ("app.opencode.ai", "app.eisencode.tech"),
         ("anomalyco/opencode", "eisen0xx/eisencode-opencode"),
     ]
     stats = {}

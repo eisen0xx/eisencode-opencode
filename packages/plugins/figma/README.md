@@ -18,7 +18,7 @@ For local development, add the directory to `plugins` in the project's `eisencod
 
 ```jsonc
 {
-  "$schema": "https://eisencode.waivy.dev/config.json",
+  "$schema": "https://eisencode.tech/config.json",
   "plugins": ["./packages/plugins/figma"],
 }
 ```

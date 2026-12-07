@@ -7168,7 +7168,7 @@ describe("SessionRunnerLLM", () => {
     })
     const failure = RequestExecutor.httpFailure({
       message: "Go usage limit exceeded",
-      url: "https://eisencode.waivy.dev/inference/go/openai/v1/chat/completions",
+      url: "https://eisencode.tech/inference/go/openai/v1/chat/completions",
       status: 429,
       responseHeaders: { "retry-after": "3600" },
       responseBody: body,

@@ -28,7 +28,7 @@ const budget = (input: Partial<UsageLimitsBudget> & Pick<UsageLimitsBudget, "id"
 })
 
 const info = (...budgets: UsageLimitsBudget[]): UsageLimitsInfo => ({
-  workspace: { id: "wrk_1", name: "Acme", usageURL: "https://eisencode.waivy.dev/wrk_1/activity/overview" },
+  workspace: { id: "wrk_1", name: "Acme", usageURL: "https://eisencode.tech/wrk_1/activity/overview" },
   budgets,
 })
 
@@ -141,10 +141,10 @@ describe("util.usage-limits", () => {
 
   test("a Go limit links to its workspace's Go page for new and migrated workspaces", () => {
     const body = (workspace: string) => ({ response: { body: JSON.stringify({ metadata: { workspace } }) } })
-    expect(goLimitLink(body("org_01JXYZ7Q2M"))).toBe("https://eisencode.waivy.dev/console/org_01JXYZ7Q2M/go")
-    expect(goLimitLink(body("wrk_legacy"))).toBe("https://eisencode.waivy.dev/console/wrk_legacy/go")
-    expect(goLimitLink(body("acct_other"))).toBe("https://eisencode.waivy.dev/console")
-    expect(goLimitLink({ response: { body: "{}" } })).toBe("https://eisencode.waivy.dev/console")
+    expect(goLimitLink(body("org_01JXYZ7Q2M"))).toBe("https://eisencode.tech/console/org_01JXYZ7Q2M/go")
+    expect(goLimitLink(body("wrk_legacy"))).toBe("https://eisencode.tech/console/wrk_legacy/go")
+    expect(goLimitLink(body("acct_other"))).toBe("https://eisencode.tech/console")
+    expect(goLimitLink({ response: { body: "{}" } })).toBe("https://eisencode.tech/console")
   })
 
   test("a monthly Go limit keeps its reset weeks out", () => {

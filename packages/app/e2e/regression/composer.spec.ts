@@ -384,7 +384,7 @@ for (const action of ["tray", "picker"] as const) {
     context,
   }) => {
     await page.clock.setFixedTime(T0)
-    await context.route("https://eisencode.waivy.dev/**", (route) => route.fulfill({ body: "Go" }))
+    await context.route("https://eisencode.tech/**", (route) => route.fulfill({ body: "Go" }))
     const sessionID = "ses_go_limit"
     const model = { id: "glm-5-go", providerID: "eisencode-go" }
 
@@ -475,7 +475,7 @@ for (const action of ["tray", "picker"] as const) {
     // Extra Usage is turned on from the workspace's Go page in Eisencode Console.
     const popup = page.waitForEvent("popup")
     await tray.getByRole("button", { name: "Turn on Extra Usage", exact: true }).click()
-    await expect(await popup).toHaveURL("https://eisencode.waivy.dev/console/wrk_go_limit/go")
+    await expect(await popup).toHaveURL("https://eisencode.tech/console/wrk_go_limit/go")
 
     if (action === "tray") await tray.getByRole("button", { name: "Switch to a free model", exact: true }).click()
 

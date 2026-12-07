@@ -658,8 +658,8 @@ export function createStoryFetch(overrides: IntegrationInfo[] = []): typeof fetc
               integrationID === "github-copilot" || integrationID === "xai"
                 ? "https://example.test/device?user_code=KBSC-TK37"
                 : integrationID === "eisen"
-                  ? "https://eisencode.waivy.dev/auth/device?user_code=WXYZ-2345"
-                  : "https://eisencode.waivy.dev/auth/authorize",
+                  ? "https://eisencode.tech/auth/device?user_code=WXYZ-2345"
+                  : "https://eisencode.tech/auth/authorize",
             instructions: "",
             mode: integrationID === "acme-code" ? "code" : "auto",
             paste: REDIRECT_PASTE.includes(integrationID) ? true : undefined,

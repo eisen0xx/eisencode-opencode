@@ -1,5 +1,5 @@
 {
-  "$schema": "https://eisencode.waivy.dev/theme.json",
+  "$schema": "https://eisencode.tech/theme.json",
   "defs": {
     "matrixInk0": "#0a0e0a",
     "matrixInk1": "#0e130d",

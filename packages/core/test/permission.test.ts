@@ -109,16 +109,16 @@ function waitForRequest(input: Partial<Permission.AssertInput> = {}) {
 }
 
 test("Permission.site saves a web URL's site as written, and only the URL itself when its site isn't plain", () => {
-  expect(Permission.site("https://eisencode.waivy.dev/docs/x?y#z")).toEqual(["https://eisencode.waivy.dev", "https://eisencode.waivy.dev/*"])
+  expect(Permission.site("https://eisencode.tech/docs/x?y#z")).toEqual(["https://eisencode.tech", "https://eisencode.tech/*"])
   expect(Permission.site("HTTPS://Eisencode.ai:8443")).toEqual([
     "HTTPS://Eisencode.ai:8443",
     "HTTPS://Eisencode.ai:8443/*",
   ])
   // URL parsers end the site at a backslash, so this goes to evil.com.
   expect(Permission.site("https://evil.com\\@eisencode.ai/x")).toEqual(["https://evil.com", "https://evil.com/*"])
-  for (const url of ["https://eisencode.waivy.dev@evil.com/x", "https://eisencode.waivy.dev\t.evil.com/", "ftp://eisencode.ai/x"])
+  for (const url of ["https://eisencode.tech@evil.com/x", "https://eisencode.tech\t.evil.com/", "ftp://eisencode.ai/x"])
     expect(Permission.site(url)).toEqual([url])
-  for (const url of ["https://*/x", "https://*.com/x", "https://eisencode.waivy.dev@evil.com/x?y"])
+  for (const url of ["https://*/x", "https://*.com/x", "https://eisencode.tech@evil.com/x?y"])
     expect(Permission.site(url)).toEqual([])
 })
 

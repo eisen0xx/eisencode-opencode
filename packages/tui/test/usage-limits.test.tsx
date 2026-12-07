@@ -35,7 +35,7 @@ test("shows what the workspace's limits leave and why a refused turn stopped", a
   const resetsAt = "2026-11-01T00:00:00.000Z"
   // One request that fills Sol's context costs $4, so the $6 left won't cover three.
   const limits = {
-    workspace: { id: "wrk_1", name: "Acme", usageURL: "https://eisencode.waivy.dev/wrk_1/activity/overview" },
+    workspace: { id: "wrk_1", name: "Acme", usageURL: "https://eisencode.tech/wrk_1/activity/overview" },
     budgets: [
       {
         id: "picked",

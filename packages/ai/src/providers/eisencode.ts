@@ -11,7 +11,7 @@ import { SystemOne } from "../protocols/system-one.js"
 import { toConfig } from "./settings.js"
 
 export const id = ProviderID.make("eisencode")
-const baseURL = "https://eisencode.waivy.dev/inference/systemone/v1"
+const baseURL = "https://eisencode.tech/inference/systemone/v1"
 
 export type Config = TransportOptions &
   ProviderAuthOption<"optional"> & {

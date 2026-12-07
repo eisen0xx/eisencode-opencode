@@ -384,7 +384,7 @@ export const SettingsExtensions: Component<{
                 <span class="settings-extension-heading text-13-medium">
                   {language.t("settings.extensions.availableAll")}
                 </span>
-                <ExternalLink class="settings-extension-link text-13-regular" href="https://eisencode.waivy.dev/docs/skills">
+                <ExternalLink class="settings-extension-link text-13-regular" href="https://eisencode.tech/docs/skills">
                   {language.t("settings.extensions.addSkills")}
                 </ExternalLink>
               </div>

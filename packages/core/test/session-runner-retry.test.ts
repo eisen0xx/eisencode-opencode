@@ -17,11 +17,11 @@ const timeout = new AIError({
 const internal = new AIError({ reason: new ProviderInternalError({ message: "internal" }) })
 const dnsFailure = new AIError({
   reason: new TransportError({
-    message: "getaddrinfo ENOTFOUND eisencode.waivy.dev",
+    message: "getaddrinfo ENOTFOUND eisencode.tech",
     transport: "http",
     operation: "request",
     code: "ENOTFOUND",
-    url: "https://eisencode.waivy.dev/zen/v1/responses",
+    url: "https://eisencode.tech/zen/v1/responses",
   }),
 })
 const refused = new AIError({
@@ -123,7 +123,7 @@ describe("toSessionError", () => {
   test("names the network when the provider's host can't be reached", () => {
     expect(toSessionError(dnsFailure)).toEqual({
       type: "provider.transport",
-      message: "Can't reach eisencode.waivy.dev. Check the network connection. (getaddrinfo ENOTFOUND eisencode.waivy.dev)",
+      message: "Can't reach eisencode.tech. Check the network connection. (getaddrinfo ENOTFOUND eisencode.tech)",
     })
     expect(toSessionError(refused)).toEqual({ type: "provider.transport", message: "Unable to connect" })
   })

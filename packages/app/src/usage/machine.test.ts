@@ -11,7 +11,7 @@ import {
 } from "./machine"
 
 const limits = (name: string): UsageLimitsInfo => ({
-  workspace: { id: `wrk_${name}`, name, usageURL: `https://eisencode.waivy.dev/wrk_${name}/activity/overview` },
+  workspace: { id: `wrk_${name}`, name, usageURL: `https://eisencode.tech/wrk_${name}/activity/overview` },
   budgets: [],
 })
 

@@ -1,10 +1,10 @@
 # eisencode VS Code Extension
 
-A Visual Studio Code extension that integrates [eisencode](https://eisencode.waivy.dev) directly into your development workflow.
+A Visual Studio Code extension that integrates [eisencode](https://eisencode.tech) directly into your development workflow.
 
 ## Prerequisites
 
-This extension requires the [eisencode CLI](https://eisencode.waivy.dev) to be installed on your system. Visit [eisencode.ai](https://eisencode.waivy.dev) for installation instructions.
+This extension requires the [eisencode CLI](https://eisencode.tech) to be installed on your system. Visit [eisencode.ai](https://eisencode.tech) for installation instructions.
 
 ## Features
 

@@ -80,7 +80,7 @@ const server = Bun.serve({
 })
 
 const config = {
-  $schema: "https://eisencode.waivy.dev/v2/cli.json",
+  $schema: "https://eisencode.tech/v2/cli.json",
   model: "mock/ok-model",
   provider: {
     mock: {

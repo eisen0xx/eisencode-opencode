@@ -687,9 +687,9 @@ const CacheMeta = Schema.Struct({
   digest: Schema.optional(Schema.String),
   etag: Schema.optional(Schema.String),
 })
-// eisencode: the catalog is served through eisencode.waivy.dev so the eisen
+// eisencode: the catalog is served through eisencode.tech so the eisen
 // provider is always present alongside the upstream catalog.
-const defaultSource = "https://eisencode.waivy.dev/api/models-dev"
+const defaultSource = "https://eisencode.tech/api/models-dev"
 
 // The experimental v2 API, limited to the model types eisencode keeps, with the hidden OpenAI subscription lists included.
 export const catalogPath = `/experimental/v2.0/api.json?type=${TYPES.join(",")}&include=${OPENAI_SUBSCRIPTIONS.join(",")}`

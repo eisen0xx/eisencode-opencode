@@ -113,7 +113,7 @@ export const SettingsAppearance: Component = () => {
               description={
                 <>
                   {language.t("settings.general.row.theme.description")}{" "}
-                  <ExternalLink class="settings-link" href="https://eisencode.waivy.dev/docs/themes">
+                  <ExternalLink class="settings-link" href="https://eisencode.tech/docs/themes">
                     {language.t("common.learnMore")}
                   </ExternalLink>
                 </>

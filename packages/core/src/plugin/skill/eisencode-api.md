@@ -1,4 +1,4 @@
-## [API](https://eisencode.waivy.dev/docs/api)
+## [API](https://eisencode.tech/docs/api)
 
 Eisencode exposes an HTTP API from its server.
 

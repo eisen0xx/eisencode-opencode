@@ -3,7 +3,7 @@ import type { ServerConfig } from "@eisencode/schema/mcp"
 import { Option, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 
-const CONSOLE_URL = "https://eisencode.waivy.dev/console"
+const CONSOLE_URL = "https://eisencode.tech/console"
 
 const decodeGatewayClaims = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ w: Schema.String })))
 

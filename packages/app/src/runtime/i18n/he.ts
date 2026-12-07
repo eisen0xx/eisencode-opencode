@@ -683,7 +683,7 @@ export const dict = {
   "settings.about.otherContributor.other": "עוד {{count}}",
   "settings.about.firstPublished": "פורסם לראשונה ב-\u2068Missouri, USA\u2069",
   "settings.about.firstIllustrated": "אויר לראשונה ב-\u2068London, England\u2069",
-  "settings.about.website": "\u2068www.eisencode.waivy.dev\u2069",
+  "settings.about.website": "\u2068www.eisencode.tech\u2069",
   "settings.about.description": "\u2068Eisencode\u2069, סוכן הקוד בקוד פתוח",
   "settings.about.trademark": "\u2068Eisencode\u2069 הוא סימן מסחרי רשום של \u2068Anomaly Innovations, Inc.\u2069",
   "settings.about.typeset": "סודר בגופנים \u2068Inter\u2069 ו-\u2068IBM Plex Mono\u2069",

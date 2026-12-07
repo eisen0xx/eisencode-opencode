@@ -48,10 +48,10 @@ edit(".github/ISSUE_TEMPLATE/bug-report.yml", [
     ("What version of OpenCode are you using?", "What version of eisencode are you using?"),
 ])
 edit(".github/ISSUE_TEMPLATE/config.yml", [
-    ("https://discord.gg/opencode", "https://eisencode.waivy.dev"),
+    ("https://discord.gg/opencode", "https://eisencode.tech"),
 ])
 edit(".github/workflows/check-test.yml", [
-    ('"bot@opencode.ai"', '"bot@eisencode.waivy.dev"'),
+    ('"bot@opencode.ai"', '"bot@eisencode.tech"'),
 ])
 edit(".gitignore", [("/opencode.json", "/eisencode.json"), ("opencode-dev", "eisencode-dev")])
 

@@ -1211,7 +1211,7 @@ function App() {
         name: "docs.open",
         title: "Open docs",
         run: () => {
-          openUrl("https://eisencode.waivy.dev/docs").catch(() => {})
+          openUrl("https://eisencode.tech/docs").catch(() => {})
           dialog.clear()
         },
         category: "System",

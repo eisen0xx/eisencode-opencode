@@ -258,9 +258,9 @@ const decisions: ReadonlyArray<Case<DecisionModel>> = [
     name: "eisencode",
     load: async () => {
       const { model } = await import("@eisencode/ai/providers/eisencode/decisions")
-      return model("jev", { ...shared, apiKey: "zen-key", baseURL: "https://eisencode.waivy.dev/inference/systemone/v1" })
+      return model("jev", { ...shared, apiKey: "zen-key", baseURL: "https://eisencode.tech/inference/systemone/v1" })
     },
-    url: "https://eisencode.waivy.dev/inference/systemone/v1/systemone",
+    url: "https://eisencode.tech/inference/systemone/v1/systemone",
     auth: ["authorization", "Bearer zen-key"],
     headers: { "typesafe-danger-zone-images": "true" },
     provider: "eisencode",

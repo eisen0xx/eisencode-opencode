@@ -1529,7 +1529,7 @@ story("copies selected Markdown as semantic HTML without theme or highlight colo
     document.body.style.color = "rgb(237, 237, 237)"
     const { mountMarkdown } = await import(fixture)
     await mountMarkdown({
-      text: "## Answer\n\nSome **bold** and [docs](https://eisencode.waivy.dev/docs).\n\n- one\n- two\n\n```ts\nconst value = 42\n```",
+      text: "## Answer\n\nSome **bold** and [docs](https://eisencode.tech/docs).\n\n- one\n- two\n\n```ts\nconst value = 42\n```",
     })
   }, fixture)
   const harness = page.getByTestId("markdown-fixture")
@@ -1541,7 +1541,7 @@ story("copies selected Markdown as semantic HTML without theme or highlight colo
   expect(copied.text).toContain("Some bold and docs.")
   expect(copied.text).toContain("const value = 42")
   expect(copied.html).toContain("<h2>Answer</h2>")
-  expect(copied.html).toContain('<p>Some <strong>bold</strong> and <a href="https://eisencode.waivy.dev/docs">docs</a>.</p>')
+  expect(copied.html).toContain('<p>Some <strong>bold</strong> and <a href="https://eisencode.tech/docs">docs</a>.</p>')
   expect(copied.html).toContain("<li>one</li>")
   expect(copied.html).toMatch(/<pre><code>(<span>[^<]*<\/span>)+<\/code><\/pre>/)
   expect(copied.html).not.toMatch(/style=|class=|<button|<svg/)

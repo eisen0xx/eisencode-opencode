@@ -1,4 +1,4 @@
-export const CONSOLE_URL = "https://eisencode.waivy.dev/console"
+export const CONSOLE_URL = "https://eisencode.tech/console"
 
 // An MCP server Eisencode Console delivers through its gateway, with the gateway token that names its workspace.
 // `protocol` is the pin Console sets while the member hasn't connected their account.

@@ -55,7 +55,7 @@ const headers = (format: Format, userAgent: string) => ({
 })
 
 const eisencodeUserAgent =
-  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Eisencode-User/1.0; +https://eisencode.waivy.dev"
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Eisencode-User/1.0; +https://eisencode.tech"
 
 const isCloudflareChallenge = (error: unknown) => {
   if (!HttpClientError.isHttpClientError(error) || error.reason._tag !== "StatusCodeError") return false

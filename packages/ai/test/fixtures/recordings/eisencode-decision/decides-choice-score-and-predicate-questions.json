@@ -15,7 +15,7 @@
       "transport": "http",
       "request": {
         "method": "POST",
-        "url": "https://eisencode.waivy.dev/inference/systemone/v1/systemone",
+        "url": "https://eisencode.tech/inference/systemone/v1/systemone",
         "headers": {
           "content-type": "application/json"
         },

@@ -11,8 +11,8 @@ test.each([
   ["`<example>`", "<code>&lt;example&gt;</code>"],
   ["\\*literal\\*", "*literal*"],
 ])("renders link label %s with application attributes", async (label, html) => {
-  const markdown = `[${label}](https://eisencode.waivy.dev)`
-  const expected = `<p><a href="https://eisencode.waivy.dev" class="external-link" target="_blank" rel="noopener noreferrer">${html}</a></p>\n`
+  const markdown = `[${label}](https://eisencode.tech)`
+  const expected = `<p><a href="https://eisencode.tech" class="external-link" target="_blank" rel="noopener noreferrer">${html}</a></p>\n`
 
   expect(await parser.parse(markdown)).toBe(expected)
   expect(parseSmallMarkdown(markdown)).toBe(expected)

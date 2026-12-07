@@ -78,7 +78,7 @@ export function getProjectAvatarSource(id?: string, icon?: { color?: string; url
 
   if (icon?.color) return undefined
 
-  if (id && EISENCODE_PROJECT_IDS.has(id)) return "https://eisencode.waivy.dev/favicon.svg"
+  if (id && EISENCODE_PROJECT_IDS.has(id)) return "https://eisencode.tech/favicon.svg"
 
   return icon?.url
 }

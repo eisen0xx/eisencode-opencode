@@ -402,8 +402,8 @@ describe("MCP OAuth", () => {
       expect(registrations).toHaveLength(1)
       expect(registrations[0]).toMatchObject({
         client_name: "eisencode",
-        client_uri: "https://eisencode.waivy.dev",
-        logo_uri: "https://eisencode.waivy.dev/web-app-manifest-512x512.png",
+        client_uri: "https://eisencode.tech",
+        logo_uri: "https://eisencode.tech/web-app-manifest-512x512.png",
       })
     })
 

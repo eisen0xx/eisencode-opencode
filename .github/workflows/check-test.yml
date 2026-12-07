@@ -115,7 +115,7 @@ jobs:
 
       - name: Configure git identity
         run: |
-          git config --global user.email "bot@eisencode.waivy.dev"
+          git config --global user.email "bot@eisencode.tech"
           git config --global user.name "eisencode"
 
       - name: Run unit tests

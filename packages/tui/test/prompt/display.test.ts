@@ -47,7 +47,7 @@ describe("prompt display", () => {
       "\0@x",
       "Review /api design",
       "Review /tmp/file.ts",
-      "https://eisencode.waivy.dev/docs",
+      "https://eisencode.tech/docs",
       "\0/x",
     ]
     expect(

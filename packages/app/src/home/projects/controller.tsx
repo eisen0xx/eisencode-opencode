@@ -101,7 +101,7 @@ export function createHomeProjectsController(home: HomeController) {
     },
     utility: {
       settings: openSettings,
-      help: () => platform.openExternal("https://eisencode.waivy.dev/desktop-feedback"),
+      help: () => platform.openExternal("https://eisencode.tech/desktop-feedback"),
     },
   }
 }

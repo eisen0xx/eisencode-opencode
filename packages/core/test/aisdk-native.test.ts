@@ -477,7 +477,7 @@ describe("AISDKNative", () => {
     expect(
       map("@openrouter/ai-sdk-provider", {
         appName: "eisencode",
-        appUrl: "https://eisencode.waivy.dev",
+        appUrl: "https://eisencode.tech",
         headers: { "x-openrouter-title": "Configured", "x-provider-api-keys": "Configured BYOK" },
         api_keys: { anthropic: "provider-key" },
         extraBody: { transforms: ["middle-out"] },
@@ -496,7 +496,7 @@ describe("AISDKNative", () => {
       },
       headers: {
         "x-openrouter-title": "Configured",
-        "HTTP-Referer": "https://eisencode.waivy.dev",
+        "HTTP-Referer": "https://eisencode.tech",
         "x-provider-api-keys": "Configured BYOK",
       },
       body: { transforms: ["middle-out"] },

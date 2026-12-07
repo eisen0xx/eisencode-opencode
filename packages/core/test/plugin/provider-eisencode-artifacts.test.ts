@@ -74,7 +74,7 @@ function fakeConsole() {
       if (url.pathname.startsWith("/api/artifacts/") && request.method === "PUT") {
         const body = (await request.json()) as Record<string, unknown>
         state.published.push({ slug, body })
-        return Response.json({ url: `https://eisencode.waivy.dev/console/org_1/artifacts/${slug}`, watching: false })
+        return Response.json({ url: `https://eisencode.tech/console/org_1/artifacts/${slug}`, watching: false })
       }
       if (url.pathname.startsWith("/api/artifacts/") && request.method === "DELETE") {
         state.deleted.push(slug)
@@ -154,7 +154,7 @@ describe("EisencodePlugin artifacts", () => {
           expect(slug).toMatch(/^q3-report-[a-z0-9]{6}$/)
           expect(created).toMatchObject({
             provider: "console",
-            url: `https://eisencode.waivy.dev/console/org_1/artifacts/${slug}`,
+            url: `https://eisencode.tech/console/org_1/artifacts/${slug}`,
           })
           expect(console.state.uploads).toHaveLength(2)
           expect(console.state.prepared[0]).not.toHaveProperty("replace")
@@ -167,7 +167,7 @@ describe("EisencodePlugin artifacts", () => {
             title: "Q4 Report",
             files: { ...files, "index.html": "<h1>Bye</h1>" },
           })
-          expect(updated.url).toBe(`https://eisencode.waivy.dev/console/org_1/artifacts/${slug}`)
+          expect(updated.url).toBe(`https://eisencode.tech/console/org_1/artifacts/${slug}`)
           expect(console.state.uploads).toHaveLength(3)
           expect(console.state.prepared[1]).toMatchObject({ slug, replace: true })
           expect(console.state.published[1]).toMatchObject({

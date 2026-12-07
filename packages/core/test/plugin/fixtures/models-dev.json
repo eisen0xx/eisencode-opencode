@@ -80,7 +80,7 @@
         },
         "api": {
           "responses": {
-            "base_url": "https://app.eisencode.waivy.dev/inference/openai/v1",
+            "base_url": "https://app.eisencode.tech/inference/openai/v1",
             "sdk": {
               "aisdk": "@ai-sdk/openai"
             }

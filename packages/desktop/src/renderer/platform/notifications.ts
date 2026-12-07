@@ -46,7 +46,7 @@ export function createDesktopNotify(
 
       const notification = new Notification(title, {
         body: description ?? "",
-        icon: "https://eisencode.waivy.dev/favicon-96x96-v3.png",
+        icon: "https://eisencode.tech/favicon-96x96-v3.png",
         silent: true,
       })
 

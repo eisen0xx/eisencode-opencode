@@ -4,7 +4,7 @@ import { EISENCODE_VERSION } from "../src/version"
 import type { FormFields } from "@eisencode/client"
 
 const consoleForm = [
-  { type: "string", key: "server", hidden: true, format: "uri", default: "https://eisencode.waivy.dev/console" },
+  { type: "string", key: "server", hidden: true, format: "uri", default: "https://eisencode.tech/console" },
 ] satisfies FormFields
 
 describe("auth command", () => {
@@ -148,7 +148,7 @@ describe("auth command", () => {
       method: "device",
       form: consoleForm,
       args: [],
-      answer: { server: "https://eisencode.waivy.dev/console" },
+      answer: { server: "https://eisencode.tech/console" },
     },
     {
       id: "eisencode",

@@ -833,7 +833,7 @@
             ],
             "additionalProperties": false
           },
-          "description": "Command configuration, see https://eisencode.waivy.dev/docs/commands"
+          "description": "Command configuration, see https://eisencode.tech/docs/commands"
         },
         "skills": {
           "type": "object",
@@ -1037,7 +1037,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/AgentConfig"
           },
-          "description": "Agent configuration, see https://eisencode.waivy.dev/docs/agents"
+          "description": "Agent configuration, see https://eisencode.tech/docs/agents"
         },
         "provider": {
           "type": "object",

@@ -1729,7 +1729,7 @@ story(
             windowEntry: async () => ({
               default: (ctx: Context) =>
                 void ctx.add(Theme, {
-                  $schema: "https://eisencode.waivy.dev/desktop-theme.json",
+                  $schema: "https://eisencode.tech/desktop-theme.json",
                   name: "Midnight",
                   id: "midnight",
                   light: variant,
@@ -1804,7 +1804,7 @@ story("a theme preview survives a system light/dark flip and a plugin theme arri
           windowEntry: async () => ({
             default: (ctx: Context) =>
               void ctx.add(Theme, {
-                $schema: "https://eisencode.waivy.dev/desktop-theme.json",
+                $schema: "https://eisencode.tech/desktop-theme.json",
                 name: "Midnight",
                 id: "midnight",
                 light: variant,

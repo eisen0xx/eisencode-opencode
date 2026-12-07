@@ -272,7 +272,7 @@ export const DESKTOP_MENU: DesktopMenu[] = [
     id: "help",
     labelKey: "desktop.menu.help",
     items: [
-      { type: "item", labelKey: "desktop.menu.documentation", href: "https://eisencode.waivy.dev/docs" },
+      { type: "item", labelKey: "desktop.menu.documentation", href: "https://eisencode.tech/docs" },
       { type: "item", labelKey: "desktop.menu.supportForum", href: "https://discord.com/invite/eisencode" },
       { type: "item", labelKey: "desktop.menu.exportLogs", command: "logs.export" },
       { type: "separator" },

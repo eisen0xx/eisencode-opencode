@@ -474,7 +474,7 @@ describe("server connect form", () => {
     expect(
       formatServerConnectError(
         { type: "connection-failed", url: input.url },
-        { surface: input.surface, pageHref: "https://app.eisencode.waivy.dev/", t: (key) => key },
+        { surface: input.surface, pageHref: "https://app.eisencode.tech/", t: (key) => key },
       ),
     ).toBe(input.key)
   })

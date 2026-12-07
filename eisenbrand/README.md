@@ -29,7 +29,7 @@ point if another upstream import ever needs the same treatment.
   env vars (`EISENCODE_API_KEY`, `EISEN_API_KEY`), config and data dirs
   (`~/.config/eisencode`, `~/.local/share/eisencode`).
 - **`eisen`** — the house provider / integration id: the `eisen` model
-  series and the `https://eisencode.waivy.dev/api/v1` integration. Provider
+  series and the `https://eisencode.tech/api/v1` integration. Provider
   ids in code and tests are `eisen`, never `eisencode`; display names stay
   `Eisencode`. Stages 4b and 8 enforce this split.
 

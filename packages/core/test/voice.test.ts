@@ -200,8 +200,8 @@ it.effect(
           req.headers["x-eisencode-org-id"],
         ]),
       ).toEqual([
-        ["https://eisencode.waivy.dev/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
-        ["https://eisencode.waivy.dev/inference/openai/v1/live/sessions", "Bearer eisencode-env-key", undefined],
+        ["https://eisencode.tech/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
+        ["https://eisencode.tech/inference/openai/v1/live/sessions", "Bearer eisencode-env-key", undefined],
         ["https://api.openai.com/v1/live/sessions", "Bearer sk-active", undefined],
       ])
 

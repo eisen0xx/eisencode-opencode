@@ -5,7 +5,7 @@ import { Dialog } from "@eisencode/ui/dialog"
 import { usePlugin, type DialogHandle, type SetupContext } from "@eisencode/plugin/gui"
 import type definition from "./index"
 
-const CHANGELOG_URL = "https://eisencode.waivy.dev/changelog.json"
+const CHANGELOG_URL = "https://eisencode.tech/changelog.json"
 
 export type Highlight = {
   title: string

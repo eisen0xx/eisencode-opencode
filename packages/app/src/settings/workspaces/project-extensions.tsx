@@ -509,7 +509,7 @@ export const ProjectSettingsExtensions: Component<{
                 kind="skills"
                 empty={projectSkills().length === 0}
                 action={
-                  <ExternalLink class="settings-extension-link" href="https://eisencode.waivy.dev/docs/skills">
+                  <ExternalLink class="settings-extension-link" href="https://eisencode.tech/docs/skills">
                     {language.t("settings.extensions.addSkills")}
                   </ExternalLink>
                 }

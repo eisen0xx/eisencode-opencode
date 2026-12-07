@@ -321,7 +321,7 @@ const make = Effect.gen(function* () {
         fetch(
           core
             ? "https://formulae.brew.sh/api/formula/eisencode.json"
-            : `https://eisencode.waivy.dev/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(EISENCODE_ARTIFACT)}/${distribution}?current=${encodeURIComponent(EISENCODE_VERSION)}`,
+            : `https://eisencode.tech/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(EISENCODE_ARTIFACT)}/${distribution}?current=${encodeURIComponent(EISENCODE_VERSION)}`,
           {
             signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
           },
@@ -539,8 +539,8 @@ const make = Effect.gen(function* () {
           const installer = path.join(directory, "install")
           yield* runUpgrade({
             method,
-            command: ["curl", "-fsSL", "-o", installer, "https://eisencode.waivy.dev/v2/install"],
-            displayCommand: ["curl", "-fsSL", "https://eisencode.waivy.dev/v2/install"],
+            command: ["curl", "-fsSL", "-o", installer, "https://eisencode.tech/v2/install"],
+            displayCommand: ["curl", "-fsSL", "https://eisencode.tech/v2/install"],
             title: "Could not download the Eisencode installer",
             retry: "Check your network, then run eisencode upgrade again.",
           })

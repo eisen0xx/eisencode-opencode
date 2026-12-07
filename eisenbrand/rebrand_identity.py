@@ -62,8 +62,8 @@ files = load_all()
 print(f"loaded {len(files)} text files")
 
 # --- URLs ---------------------------------------------------------------
-apply(files, "go-url", "https://opencode.ai/go", "https://eisencode.waivy.dev/pricing")
-apply(files, "opencode.ai->waivy", "https://opencode.ai", "https://eisencode.waivy.dev")
+apply(files, "go-url", "https://opencode.ai/go", "https://eisencode.tech/pricing")
+apply(files, "opencode.ai->waivy", "https://opencode.ai", "https://eisencode.tech")
 
 # --- env vars: OPENCODE_* -> EISENCODE_* --------------------------------
 env_re = re.compile(r"OPENCODE_([A-Z0-9_]+)")
@@ -97,7 +97,7 @@ for f, _ in files:
 apply(files, "upsell-title", "Free limit reached", "Usage limit reached", path_filter="dialog-go-upsell")
 apply(files, "upsell-line",
       "OpenCode Go gives you reliable access to the best open-source models for $10/month.",
-      "Top up your eisencode credits at eisencode.waivy.dev/pricing to keep going.", path_filter="dialog-go-upsell")
+      "Top up your eisencode credits at eisencode.tech/pricing to keep going.", path_filter="dialog-go-upsell")
 apply(files, "upsell-actions",
       "\"don't show again\", \"dismiss\", \"subscribe\"",
       "\"don't show again\", \"dismiss\", \"get credits\"", path_filter="dialog-go-upsell")

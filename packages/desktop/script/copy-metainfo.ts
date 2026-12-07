@@ -34,12 +34,12 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 
   <content_rating type="oars-1.1" />
 
-  <url type="homepage">https://eisencode.waivy.dev</url>
+  <url type="homepage">https://eisencode.tech</url>
   <url type="vcs-browser">https://github.com/eisen0xx/eisencode-eisencode</url>
 
   <screenshots>
     <screenshot type="default">
-      <image>https://eisencode.waivy.dev/social-share.png</image>
+      <image>https://eisencode.tech/social-share.png</image>
     </screenshot>
   </screenshots>
 </component>

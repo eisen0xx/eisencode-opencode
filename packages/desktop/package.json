@@ -5,10 +5,10 @@
   "type": "module",
   "license": "MIT",
   "description": "eisencode \u2014 the coding agent with the eisen model series built in",
-  "homepage": "https://eisencode.waivy.dev",
+  "homepage": "https://eisencode.tech",
   "author": {
     "name": "eisencode",
-    "email": "hello@eisencode.waivy.dev"
+    "email": "hello@eisencode.tech"
   },
   "scripts": {
     "typecheck": "bun check --no-script -b",

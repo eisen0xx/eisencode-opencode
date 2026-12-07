@@ -20,7 +20,7 @@ import { credentialConnections } from "./dialog-integration"
 import { DialogModel } from "./dialog-model"
 import "./go-upsell-art"
 
-export const GO_URL = "https://eisencode.waivy.dev/pricing"
+export const GO_URL = "https://eisencode.tech/pricing"
 const ACTIONS = ["don't show again", "dismiss", "get credits"] as const
 type Action = (typeof ACTIONS)[number]
 type IntegrationAttempt = IntegrationOauthConnectOutput["data"]
@@ -156,7 +156,7 @@ export function DialogGoUpsell(props: {
                 You've used today's free messages.{props.reset ? ` Resets at ${props.reset}.` : ""}
               </text>
               <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-                Top up your eisencode credits at eisencode.waivy.dev/pricing to keep going.
+                Top up your eisencode credits at eisencode.tech/pricing to keep going.
               </text>
               <Link href={GO_URL} fg={primary()} bg={textBg()} wrapMode="none" />
             </scrollbox>
@@ -167,7 +167,7 @@ export function DialogGoUpsell(props: {
               You've used today's free messages.{props.reset ? ` Resets at ${props.reset}.` : ""}
             </text>
             <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-              Top up your eisencode credits at eisencode.waivy.dev/pricing to keep going.
+              Top up your eisencode credits at eisencode.tech/pricing to keep going.
             </text>
           </box>
           <box ref={setAnchor} height={7} paddingBottom={1} alignItems="center" justifyContent="flex-end">
