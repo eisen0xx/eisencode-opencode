@@ -40,7 +40,7 @@ the `eisencode` theme so CLI, TUI and desktop share the same look, and keep
 existing auth/sessions in `~/.local/share/eisencode`.
 
 Non-interactive: pipe with `bash -s -- --cli` (or `--gui` / `--all`), pin a
-version with `--version eisen-v2.4.9` or `EISEN_VERSION=…`, plan only with
+version with `--version eisen-v2.4.10` or `EISEN_VERSION=…`, plan only with
 `--dry-run`, remove with `--uninstall`. v2.4.9+ binaries are mirrored in the
 public distribution repo `alaeen/eisencode-opencode` (this repo stays
 private); the old `EISEN_VERSION=v2.4.7` linux flow still works with its
@@ -49,7 +49,7 @@ release-asset + codeload xz-parts fallbacks.
 
 
 Binaries and desktop builds are published as GitHub release assets (latest:
-`eisen-v2.4.9`, in the public mirror `alaeen/eisencode-opencode`). Every
+`eisen-v2.4.10`, in the public mirror `alaeen/eisencode-opencode`). Every
 target is built in its own CI runner from a fresh checkout, and the binary is
 smoke-tested on the runner itself (`--version`, `models`, and the eisen
 catalog rows) before the asset ships.
@@ -68,9 +68,9 @@ arm64 + x64), `.exe` (windows x64) — the installer picks the right one.
 ```bash
 # from the public mirror release page, no token needed:
 curl -fsSL -o cli.tar.gz \
-  "https://github.com/alaeen/eisencode-opencode/releases/download/eisen-v2.4.9/cli-linux-x64.tar.gz"
+  "https://github.com/alaeen/eisencode-opencode/releases/download/eisen-v2.4.10/cli-linux-x64.tar.gz"
 tar -xzf cli.tar.gz
-./eisencode --version   # eisencode v2.4.9
+./eisencode --version   # eisencode v2.4.10
 ```
 
 ## Quick start

@@ -2,6 +2,38 @@
 
 Release notes for eisencode, newest first.
 
+## eisen-v2.4.10 — zen free-tier mapping, one-command install everywhere
+### Highlights
+- **Fix (session)**: the zen free-tier gate maps to the curated free limit
+  on any envelope, not just the expected shape.
+- **Install**: docs for the npm channel — `npm i -g eisencode`
+  (auto-detects, desktop app via `eisencode install`) — and the one-command
+  installer covering every platform (asks CLI or desktop, pins the
+  eisencode theme).
+
+## eisen-v2.4.9 — cross-platform tier, catalog and TUI polish
+### Highlights
+- **CI**: a cross-platform tier — native build, lifecycle and run smokes
+  and unit tests on linux, macos and windows, on github-hosted runners;
+  ripgrep is installed on the runners (the adapter tests need a real rg and
+  would otherwise block on the runtime download); the macOS leg gets bash 5
+  like the other platforms; the binary artifact step was dropped — the
+  release workflow ships the binaries and the account's artifact quota is
+  shared.
+- **Tests**: the fork's catalog listing is asserted end to end (every
+  catalog provider and model is selectable, credentials gate execution);
+  the model registry's evictions are awaited before modelState settles; the
+  run smoke drives the compiled CLI through a local mock provider; the
+  child-runtime spawn tests get explicit generous timeouts — a cold CI
+  runner can take seconds to boot bun.
+- **Fixes**: house integrations keep their Popular grouping after the
+  rebrand, and env keys count as saved connections; the run smoke spawn
+  keeps its narrowed pipe types.
+- **TUI**: a waiting indicator on `run` — spinner, elapsed time and retry
+  status until the model answers; and a model-dialog lag fix — the isSpeed
+  catalog scan is gated behind `experimental.speed.base` (201ms → 1ms per
+  keystroke over 9000 models).
+
 ## eisen-v2.4.7 — cross-platform release, complete
 ### Highlights
 - **Complete release**: 18 assets — all 12 CLI targets plus 6 desktop
