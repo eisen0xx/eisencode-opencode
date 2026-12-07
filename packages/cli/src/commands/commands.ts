@@ -349,6 +349,64 @@ const Root = Spec.make(typeof EISENCODE_CLI_NAME === "string" ? EISENCODE_CLI_NA
       description: "List all available models",
       globalFlags: ServerFlags,
     }),
+    Spec.make("free", {
+      description: "Free opencode models — no account, no key",
+      commands: [
+        Spec.make("models", {
+          description: "List the free model catalog",
+        }),
+        Spec.make("run", {
+          description: "One-shot completion on a free model",
+          params: {
+            message: Argument.String("message").pipe(
+              Argument.withDescription("Message to send"),
+              Argument.variadic({ min: 1 }),
+            ),
+            model: Flag.String("model").pipe(
+              Flag.withAlias("m"),
+              Flag.withDescription("Free model to use (bare names like iceman are accepted)"),
+              Flag.optional,
+            ),
+          },
+        }),
+        Spec.make("chat", {
+          description: "Interactive chat on a free model",
+          params: {
+            model: Flag.String("model").pipe(
+              Flag.withAlias("m"),
+              Flag.withDescription("Free model to use (bare names like iceman are accepted)"),
+              Flag.optional,
+            ),
+          },
+        }),
+        Spec.make("gui", {
+          description: "Local web chat on the free models",
+          params: {
+            port: Flag.Int("port").pipe(
+              Flag.withDescription("Local port for the web chat"),
+              Flag.optional,
+            ),
+            noOpen: Flag.Boolean("no-open").pipe(
+              Flag.withDescription("Do not open the browser automatically"),
+              Flag.withDefault(false),
+            ),
+          },
+        }),
+        Spec.make("serve", {
+          description: "Raw OpenAI-compatible endpoint for the free models",
+          params: {
+            port: Flag.Int("port").pipe(
+              Flag.withDescription("Local port for the API"),
+              Flag.optional,
+            ),
+            json: Flag.Boolean("json").pipe(
+              Flag.withDescription("Print machine-readable status and stay quiet"),
+              Flag.withDefault(false),
+            ),
+          },
+        }),
+      ],
+    }),
     Spec.make("stats", {
       description: "Show shareable usage statistics",
       globalFlags: ServerFlags,

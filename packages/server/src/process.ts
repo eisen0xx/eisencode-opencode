@@ -166,11 +166,12 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
 
 function listen(options: { readonly hostname: string; readonly port: Option.Option<number> }) {
   if (Option.isSome(options.port)) return bind(options.hostname, options.port.value)
-  const next = (port: number): ReturnType<typeof bind> =>
-    bind(options.hostname, port).pipe(
-      Effect.catch((error) => (port < 65_535 && addressInUse(error) ? next(port + 1) : Effect.fail(error))),
-    )
-  return next(4096)
+  // No port requested: take a kernel-assigned ephemeral port. eisencode
+  // never walks the 4096+ block — that is upstream opencode's home range,
+  // and a eisencode server sitting there (or grabbing 4096 first) is
+  // exactly the "eisencode stole opencode's port" failure. Port 0 can
+  // never collide with anything, opencode included.
+  return bind(options.hostname, 0)
 }
 
 function bind(hostname: string, port: number) {
@@ -187,12 +188,6 @@ function bind(hostname: string, port: number) {
       Effect.onError((cause) => Scope.close(serverScope, Exit.failCause(cause))),
     )
   })
-}
-
-function addressInUse(error: unknown) {
-  if (typeof error !== "object" || error === null || !("cause" in error)) return false
-  const cause = error.cause
-  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "EADDRINUSE"
 }
 
 function dispatch(

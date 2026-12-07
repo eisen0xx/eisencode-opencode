@@ -83,6 +83,13 @@ const Handlers = Runtime.handlers(Commands, {
     remove: () => import("./commands/handlers/plugin/remove"),
   },
   models: () => import("./commands/handlers/models"),
+  free: {
+    models: () => import("./commands/handlers/free/models"),
+    run: () => import("./commands/handlers/free/run"),
+    chat: () => import("./commands/handlers/free/chat"),
+    gui: () => import("./commands/handlers/free/gui"),
+    serve: () => import("./commands/handlers/free/serve"),
+  },
   stats: () => import("./commands/handlers/stats"),
   mini: () => import("./commands/handlers/mini"),
   run: () => import("./commands/handlers/run"),

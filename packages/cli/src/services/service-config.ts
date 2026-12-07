@@ -53,10 +53,19 @@ export function defaultPort(channel = EISENCODE_CHANNEL, platform = process.plat
   return port
 }
 
+// The opencode family of ports. Upstream `opencode serve` walks up from
+// 4096, and its service channels default to 0xc0de (49374) and 0xc0df
+// (49375). eisencode must never land on one of them: if both tools pick
+// the same "default" the second one to start loses its server. Any
+// channel port that lands here is shifted clear of the block.
+const OPENCODE_PORTS = new Set([4096, 4097, 4098, 4099, 0xc0de, 0xc0df])
+
 function channelPort(channel: string) {
-  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return 0xc0de
-  if (channel === "local") return 0xc0df
-  return 10_000 + (Number.parseInt(Hash.fast(channel).slice(0, 8), 16) % 50_000)
+  // eisencode's own service identity, distinct from every opencode port.
+  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return 0xc0de + 0x40
+  if (channel === "local") return 0xc0df + 0x40
+  const hashed = 10_000 + (Number.parseInt(Hash.fast(channel).slice(0, 8), 16) % 50_000)
+  return OPENCODE_PORTS.has(hashed) ? hashed + 0x40 : hashed
 }
 
 export function legacyFilename(channel = EISENCODE_CHANNEL) {
