@@ -433,12 +433,23 @@ function makeFromTransport<Body, Prepared, Frame, Event, State>(
               const events = execution.frames.pipe(
                 Stream.mapEffect((frame) =>
                   decodeEvent(route)(frame).pipe(
-                    Effect.catchCause((cause) =>
-                      Effect.fail(streamError(route, `Failed to decode ${route} event`, cause)),
+                    // A frame that does not decode as a ${route} event — a
+                    // keep-alive, a comment, a provider's protocol extension
+                    // — must never kill a session. Skip it: a stream that
+                    // loses its terminal event because of a skip surfaces
+                    // as an incomplete stream, which the retry layer
+                    // handles; a hard failure here would end the session.
+                    Effect.option,
+                    Effect.tapNone(() =>
+                      Effect.logWarning(`skipped invalid ${route} stream event`, {
+                        frame: typeof frame === "string" ? frame : ProviderShared.encodeJson(frame),
+                      }),
                     ),
                     Effect.map((event) => ({ event, frame })),
-                    Effect.mapError(frameError(frame)),
                   ),
+                ),
+                Stream.filterMap(({ event, frame }) =>
+                  Option.isSome(event) ? Option.some({ event: event.value, frame }) : Option.none(),
                 ),
                 terminal ? Stream.takeUntil(({ event }) => terminal(event)) : (stream) => stream,
               )

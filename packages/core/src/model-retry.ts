@@ -61,8 +61,11 @@ const unreachableSchedule = Schedule.max([
 )
 
 // A timed-out attempt already waited minutes before failing, so the general allowance would let a
-// dead provider hold a call for most of an hour. Cap those attempts well below it.
-const MAX_TIMEOUT_RETRIES = 3
+// dead provider hold a call for most of an hour. Cap those attempts well below it — but high
+// enough that a slow-but-healthy upstream (long generations through the lane) survives a burst
+// of timeouts without the session stopping: the user sees the retry banner and can always
+// interrupt, so err on the side of keeping the session alive.
+const MAX_TIMEOUT_RETRIES = 6
 
 export const policy = Effect.gen(function* () {
   const step = yield* Schedule.toStep(schedule)
