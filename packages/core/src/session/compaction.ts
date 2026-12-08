@@ -664,7 +664,7 @@ export const layer = Layer.effect(
       const context = trigger.context
       if (prepared.event.result) return yield* fromHook(context, prepared.event.result, background)
 
-      const policy = yield* SessionRunnerRetry.policy(context.session.id)
+      const policy = yield* SessionRunnerRetry.policy(context.session.id, 10)
       let rejections = 0
       let rejected: number | undefined
       let asText = shrink.text ?? false

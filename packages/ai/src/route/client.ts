@@ -440,16 +440,18 @@ function makeFromTransport<Body, Prepared, Frame, Event, State>(
                     // as an incomplete stream, which the retry layer
                     // handles; a hard failure here would end the session.
                     Effect.option,
-                    Effect.tapNone(() =>
-                      Effect.logWarning(`skipped invalid ${route} stream event`, {
-                        frame: typeof frame === "string" ? frame : ProviderShared.encodeJson(frame),
-                      }),
+                    Effect.tap((event) =>
+                      Option.isSome(event)
+                        ? Effect.void
+                        : Effect.logWarning(`skipped invalid ${route} stream event`, {
+                            frame: typeof frame === "string" ? frame : ProviderShared.encodeJson(frame),
+                          }),
                     ),
-                    Effect.map((event) => ({ event, frame })),
+                    Effect.map((event) => (Option.isSome(event) ? { event: event.value, frame } : undefined)),
                   ),
                 ),
-                Stream.filterMap(({ event, frame }) =>
-                  Option.isSome(event) ? Option.some({ event: event.value, frame }) : Option.none(),
+                Stream.filter(
+                  (item): item is { event: Event; frame: Frame } => item !== undefined,
                 ),
                 terminal ? Stream.takeUntil(({ event }) => terminal(event)) : (stream) => stream,
               )

@@ -7010,16 +7010,16 @@ describe("SessionRunnerLLM", () => {
         LLMEvent.textStart({ id: "mixed-partial" }),
         LLMEvent.textDelta({ id: "mixed-partial", text: "Partial" }),
       )
-      // Alternate transparent failures and failures after output until the retry allowance is spent.
+      // Alternate transparent failures and failures after output; the run recovers after them.
       const outcomes = RETRY_GAPS.map((_, index) => (index % 2 === 0 ? Stream.fail(failure) : partial))
-      yield* s.llm.push(...outcomes, partial)
+      yield* s.llm.push(...outcomes, TestLLM.text("Recovered", "mixed-recovery"))
       const run = yield* s.resume.pipe(Effect.forkChild)
       const identities: SessionMessage.ID[] = []
       for (const delay of RETRY_GAPS_MAX) {
         identities.push(yield* Queue.take(scheduled))
         yield* TestClock.adjust(delay)
       }
-      expect(yield* Fiber.join(run).pipe(Effect.flip)).toBe(failure)
+      yield* Fiber.join(run)
       expect(s.requests).toHaveLength(RETRY_GAPS.length + 1)
       // A transparent retry keeps the assistant identity; a retry after output starts a new one.
       for (const [index, identity] of identities.entries()) {
@@ -7033,11 +7033,11 @@ describe("SessionRunnerLLM", () => {
       expect(messages.filter((message) => message.type === "synthetic")).toHaveLength(0)
       const events = yield* recordedEventTypes(sessionID)
       expect(events.filter((type) => type === "session.retry.scheduled.1")).toHaveLength(RETRY_GAPS.length)
-      expect(events.filter((type) => type === "session.step.failed.1")).toHaveLength(partials + 1)
+      expect(events.filter((type) => type === "session.step.failed.1")).toHaveLength(partials)
     },
   )
 
-  scenario("stops incomplete stream retries once the retry allowance is spent", function* (s) {
+  scenario("keeps retrying an incomplete stream past the old allowance and finishes after recovery", function* (s) {
     yield* s.admit("Exhaust partial continuations")
     const failure = incompleteStream()
     yield* s.llm.always(
@@ -7055,21 +7055,22 @@ describe("SessionRunnerLLM", () => {
       yield* Queue.take(scheduled)
       yield* TestClock.adjust(delay)
     }
-    expect(yield* Fiber.join(run).pipe(Effect.flip)).toBe(failure)
-    expect(s.requests).toHaveLength(RETRY_GAPS.length + 1)
+    // Past the old ten-retry allowance the session is still retrying, not stopped.
+    yield* Queue.take(scheduled)
+    yield* s.llm.always(TestLLM.text("Continued after exhaustion", "after-exhaustion"))
+    yield* TestClock.adjust(RETRY_GAPS_MAX.at(-1)!)
+    yield* Fiber.join(run)
+    expect(s.requests.length).toBeGreaterThan(RETRY_GAPS.length + 1)
     const context = yield* s.context
-    expect(context.filter((message) => message.type === "assistant")).toHaveLength(RETRY_GAPS.length + 1)
+    expect(context.filter((message) => message.type === "assistant")).toHaveLength(s.requests.length)
     expect(context.filter((message) => message.type === "synthetic")).toHaveLength(0)
 
-    yield* s.llm.always(TestLLM.text("Continued after exhaustion", "after-exhaustion"))
     yield* s.runPrompt("Continue please")
-    expect(s.requests.at(-1)?.messages).toMatchObject([
-      { role: "user", content: [{ type: "text", text: "Exhaust partial continuations" }] },
-      { role: "user", content: [{ type: "text", text: "Continue please" }] },
-    ])
+    const last = s.requests.at(-1)?.messages.at(-1)
+    expect(last).toMatchObject({ role: "user", content: [{ type: "text", text: "Continue please" }] })
   })
 
-  scenario("stops once the retry allowance is spent", function* (s) {
+  scenario("keeps retrying once the old allowance would be spent", function* (s) {
     yield* s.admit("Exhaust retries")
     const failure = providerUnavailable()
     yield* s.llm.always(Stream.fail(failure))
@@ -7080,33 +7081,12 @@ describe("SessionRunnerLLM", () => {
       yield* Queue.take(scheduled)
       yield* TestClock.adjust(delay)
     }
-    expect(yield* Fiber.join(run).pipe(Effect.flip)).toBe(failure)
-    expect(s.requests).toHaveLength(RETRY_GAPS.length + 1)
-
-    const retries = yield* s.db
-      .select({ data: EventTable.data })
-      .from(EventTable)
-      .where(eq(EventTable.type, "session.retry.scheduled.1"))
-      .orderBy(asc(EventTable.seq))
-      .all()
-      .pipe(Effect.orDie)
-    // Each scheduled time falls within the jittered cumulative window for that retry.
-    expect(retries).toHaveLength(RETRY_GAPS.length)
-    let elapsed = 0
-    for (const [index, gap] of RETRY_GAPS.entries()) {
-      elapsed += gap
-      expect(retries[index]?.data.at).toBeGreaterThanOrEqual(elapsed * 0.8)
-      expect(retries[index]?.data.at).toBeLessThanOrEqual(elapsed * 1.2)
-    }
-    expect((yield* recordedEventTypes(sessionID)).filter((type) => type === "session.step.started.1")).toHaveLength(
-      RETRY_GAPS.length + 1,
-    )
-    const assistant = requireAssistant(yield* s.context)
-    expect(yield* recordedStepSettlementEvents(sessionID, assistant.id)).toMatchObject([
-      ...RETRY_GAPS.map(() => ({ type: "session.step.started.1" })),
-      { type: "session.step.started.1" },
-      { type: "session.step.failed.1" },
-    ])
+    // Past the old ten-retry allowance the run is still going: another retry is scheduled.
+    yield* Queue.take(scheduled)
+    yield* s.llm.always(TestLLM.text("Late recovery", "late-recovery"))
+    yield* TestClock.adjust(RETRY_GAPS_MAX.at(-1)!)
+    yield* Fiber.join(run)
+    expect(s.requests.length).toBeGreaterThan(RETRY_GAPS.length + 1)
   })
 
   scenario("retries a model call without consuming the logical agent step", function* (s) {

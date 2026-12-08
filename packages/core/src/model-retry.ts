@@ -19,13 +19,11 @@ const retryAfter = (input: Input) => {
   return undefined
 }
 
-// Exponential from 2s capped at 10s per gap, for 10 retries: 2, 4, 8, then 10 × 7, about 84s of
-// waiting when every attempt fails (67–101s with jitter). `min` takes the faster schedule, so the
-// cap applies per gap; `max` with `recurs` bounds the count.
-const schedule = Schedule.max([
-  Schedule.min([Schedule.exponential("2 seconds"), Schedule.spaced("10 seconds")]),
-  Schedule.recurs(10),
-]).pipe(
+// Exponential from 2s capped at 10s per gap. There is no retry count: sessions run long unattended
+// tasks, so a retryable failure — a dropped stream, a provider 5xx, a rate limit — must never
+// stop the run. The banner keeps counting attempts, the gaps stay capped, and the user can always
+// interrupt, so the schedule errs on the side of keeping the session alive forever.
+const schedule = Schedule.min([Schedule.exponential("2 seconds"), Schedule.spaced("10 seconds")]).pipe(
   Schedule.jittered,
   Schedule.setInputType<Input>(),
   Schedule.modifyDelay(({ input, duration: delay }) => {
@@ -37,20 +35,20 @@ const schedule = Schedule.max([
 
 // This machine has no network path to the provider: the host name didn't resolve, or there is no route or interface.
 // While that lasts every attempt fails before reaching the provider, and the outage behind it (a router restart, a
-// dropped VPN, a laptop between networks) usually outlasts the general allowance, so these retry on their own budget:
-// exponential from 2s capped at 30s per gap, for up to an hour after the first one. A refused connection is left out:
-// something answered, so it is the server's state.
+// dropped VPN, a laptop between networks) can outlast any allowance. These retry on their own budget — exponential
+// from 2s capped at 30s per gap, without a window — so a long unattended task rides out the outage and resumes on
+// its own the moment the network returns. A refused connection is left out: something answered,
+// so it is the server's state.
 const UNREACHABLE_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "ENETDOWN"])
-export const UNREACHABLE_WINDOW = Duration.hours(1)
 const UNREACHABLE_GAP_MAX = 30_000
 
 /** Whether the failure says this machine has no network path to the provider's host. */
 export const isUnreachable = (error: AIError) =>
   error.reason._tag === "Transport" && error.reason.code !== undefined && UNREACHABLE_CODES.has(error.reason.code)
 
-const unreachableSchedule = Schedule.max([
-  Schedule.min([Schedule.exponential("2 seconds"), Schedule.spaced(Duration.millis(UNREACHABLE_GAP_MAX))]),
-  Schedule.during(UNREACHABLE_WINDOW),
+const unreachableSchedule = Schedule.min([
+  Schedule.exponential("2 seconds"),
+  Schedule.spaced(Duration.millis(UNREACHABLE_GAP_MAX)),
 ]).pipe(
   Schedule.jittered,
   Schedule.setInputType<Input>(),
@@ -60,18 +58,15 @@ const unreachableSchedule = Schedule.max([
   ),
 )
 
-// A timed-out attempt already waited minutes before failing, so the general allowance would let a
-// dead provider hold a call for most of an hour. Cap those attempts well below it — but high
-// enough that a slow-but-healthy upstream (long generations through the lane) survives a burst
-// of timeouts without the session stopping: the user sees the retry banner and can always
-// interrupt, so err on the side of keeping the session alive.
-const MAX_TIMEOUT_RETRIES = 6
+// Timed-out attempts are not special-cased any more: a cap that turns a burst of timeouts into a
+// session stop kills exactly the long unattended runs this tool exists for. A timed-out attempt
+// already waited minutes before failing, so the next one starts on the capped general gap, and
+// the retry banner keeps the user informed while the session stays alive.
 
 export const policy = Effect.gen(function* () {
   const step = yield* Schedule.toStep(schedule)
   const unreachable = yield* Schedule.toStep(unreachableSchedule)
   let attempt = 1
-  let timeouts = 0
   return (input: Input) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis
@@ -82,11 +77,10 @@ export const policy = Effect.gen(function* () {
       if (!next) return undefined
       const [, duration] = next
       attempt++
-      if (input.cause.reason._tag === "Transport" && input.cause.reason.code === "Timeout") timeouts++
       return {
         attempt,
         delay: Math.ceil(Duration.toMillis(duration)),
-        retry: input.retry && timeouts <= MAX_TIMEOUT_RETRIES,
+        retry: input.retry,
       }
     })
 })

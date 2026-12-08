@@ -7,7 +7,7 @@ import { Provider } from "@eisencode/core/provider"
 import { SessionSchema } from "@eisencode/core/session/schema"
 import { SessionRunnerRetry } from "@eisencode/core/session/runner/retry"
 import { toSessionError } from "@eisencode/core/session/to-session-error"
-import { Clock, Duration, Effect } from "effect"
+import { Duration, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { it } from "./lib/effect"
 
@@ -52,41 +52,36 @@ const decisions = (cause: AIError, count: number) =>
   })
 
 describe("SessionRunnerRetry.policy", () => {
-  it.effect("stops retrying transport timeouts after three attempts", () =>
+  it.effect("never stops retrying transport timeouts", () =>
     Effect.gen(function* () {
-      expect(yield* decisions(timeout, 4)).toEqual([true, true, true, false])
+      expect(yield* decisions(timeout, 12)).toEqual(Array(12).fill(true))
     }),
   )
 
-  it.effect("keeps the general allowance for other transient failures", () =>
+  it.effect("never stops retrying other transient failures", () =>
     Effect.gen(function* () {
-      expect(yield* decisions(internal, 11)).toEqual([...Array(10).fill(true), false])
+      expect(yield* decisions(internal, 12)).toEqual(Array(12).fill(true))
     }),
   )
 
-  it.effect("keeps retrying an unreachable host for an hour with gaps of at most 30 seconds", () =>
+  it.effect("keeps retrying an unreachable host with gaps of at most 30 seconds", () =>
     Effect.gen(function* () {
       const policy = yield* SessionRunnerRetry.policy(SessionSchema.ID.make("ses_retry"))
-      const started = yield* Clock.currentTimeMillis
       const delays: number[] = []
-      while (true) {
+      for (let i = 0; i < 40; i++) {
         const decision = yield* policy(input(dnsFailure))
-        if (!decision.retry) break
+        if (!decision.retry) throw new Error("an unreachable host must never stop retrying")
         delays.push(decision.delay)
         yield* TestClock.adjust(Duration.millis(decision.delay))
       }
-      const waited = (yield* Clock.currentTimeMillis) - started
-      expect(delays.length).toBeGreaterThan(100)
       expect(Math.max(...delays)).toBeLessThanOrEqual(30_000)
-      expect(waited).toBeGreaterThanOrEqual(Duration.toMillis(ModelRetry.UNREACHABLE_WINDOW))
-      expect(waited).toBeLessThanOrEqual(Duration.toMillis(ModelRetry.UNREACHABLE_WINDOW) + 30_000)
     }),
   )
 
-  it.effect("keeps a refused connection on the general allowance", () =>
+  it.effect("keeps a refused connection retrying", () =>
     Effect.gen(function* () {
       expect(ModelRetry.isUnreachable(refused)).toBe(false)
-      expect(yield* decisions(refused, 11)).toEqual([...Array(10).fill(true), false])
+      expect(yield* decisions(refused, 12)).toEqual(Array(12).fill(true))
     }),
   )
 
@@ -94,9 +89,23 @@ describe("SessionRunnerRetry.policy", () => {
     Effect.gen(function* () {
       const policy = yield* SessionRunnerRetry.policy(SessionSchema.ID.make("ses_retry"))
       for (let i = 0; i < 20; i++) expect((yield* policy(input(dnsFailure))).retry).toBe(true)
-      const results: boolean[] = []
-      for (let i = 0; i < 11; i++) results.push((yield* policy(input(internal))).retry)
-      expect(results).toEqual([...Array(10).fill(true), false])
+      for (let i = 0; i < 12; i++) expect((yield* policy(input(internal))).retry).toBe(true)
+    }),
+  )
+})
+
+describe("ModelRetry.retry", () => {
+  it.effect("a call that keeps failing keeps retrying until the upstream recovers", () =>
+    Effect.gen(function* () {
+      let calls = 0
+      const fiber = yield* Effect.forkDetach(
+        ModelRetry.retry(Effect.suspend(() => (++calls < 15 ? Effect.fail(internal) : Effect.succeed("recovered")))),
+      )
+      // The gaps are 2s, 4s, 8s, then capped at 10s with jitter, so 14 failures sleep for under
+      // 150s in total; one tick past that completes every scheduled retry.
+      yield* TestClock.adjust(Duration.seconds(240))
+      expect(yield* Fiber.join(fiber)).toBe("recovered")
+      expect(calls).toBe(15)
     }),
   )
 })

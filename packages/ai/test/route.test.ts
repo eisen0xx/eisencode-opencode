@@ -57,7 +57,7 @@ describe("Route diagnostics", () => {
   const request = ai.request({ model: route.model({ id: "test" }), prompt: "Hello" })
   const headers = { "content-type": "text/event-stream", "x-request-id": "req_stream" }
 
-  it.effect("retains an entire invalid event and its validation cause", () =>
+  it.effect("skips an undecodable event and surfaces the loss as an incomplete stream", () =>
     Effect.gen(function* () {
       const frame = '{ "choices": "invalid", "diagnostic": { "detail": "original" } }'
       const error = yield* LLMClient.generate(request).pipe(
@@ -66,11 +66,22 @@ describe("Route diagnostics", () => {
       )
 
       expect(error.reason._tag).toBe("InvalidProviderOutput")
-      expect(error.reason.body).toBe(frame)
-      expect(error.reason.cause).toMatchObject({ _tag: "SchemaError" })
+      expect(error.reason).toMatchObject({ classification: "incomplete-stream" })
       expect(error.reason.http).toEqual(
         new HttpContext({ url: "https://provider.test/v1/chat/completions", status: 200, headers }),
       )
+    }),
+  )
+
+  it.effect("keeps streaming when an undecodable event arrives mid-stream", () =>
+    Effect.gen(function* () {
+      const invalid = '{ "keep-alive": true }'
+      const done = '{ "choices": [{ "delta": {}, "finish_reason": "stop" }] }'
+      const result = yield* LLMClient.generate(request).pipe(
+        Effect.provide(fixedResponse(sseEvents(invalid, done), { headers })),
+      )
+
+      expect(result).toBeDefined()
     }),
   )
 

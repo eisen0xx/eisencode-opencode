@@ -29,20 +29,27 @@ export interface Decision {
   readonly delay: number
 }
 
-export const policy = (sessionID: SessionSchema.ID) =>
+// The session's model calls retry without a budget: an unattended run must never stop for a
+// retryable failure. An optional `budget` bounds the policy for auxiliary calls (compaction)
+// whose failure is a recorded outcome, not a lost task, so a dead provider cannot hold a
+// background job forever.
+export const policy = (sessionID: SessionSchema.ID, budget?: number) =>
   Effect.gen(function* () {
     const decide = yield* ModelRetry.policy
+    let spent = 0
     return (input: Input) =>
       Effect.gen(function* () {
         const next = yield* decide(input)
         if (!next) return { retry: false as const }
+        // An auxiliary budget ends the run before the next attempt, like the spent allowance did.
+        if (input.retry && budget !== undefined && ++spent > budget) return { retry: false as const }
         const event: PluginHooks.Domains["session"]["retry"] = {
           sessionID,
           agent: input.agent,
           model: input.model,
           error: input.error,
           attempt: next.attempt,
-          decision: next.retry ? { retry: true, delay: next.delay } : { retry: false },
+          decision: input.retry ? { retry: true, delay: next.delay } : { retry: false },
         }
         yield* input.hook(event)
         if (!event.decision.retry) return event.decision
