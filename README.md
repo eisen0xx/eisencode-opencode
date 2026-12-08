@@ -86,6 +86,22 @@ eisencode auth login       # integration: eisen — paste an sk_eis_ key
 the eleven `eisen/` models are the house series, with `eisen/E-1-Flash` the
 default.
 
+## Reliability
+
+Long unattended tasks keep running through anything transient:
+
+- A retryable failure — a dropped stream, a provider 5xx, a rate limit, a
+  timed-out attempt — never stops the session. It retries with capped gaps
+  (10s normally, 30s while the provider's host is unreachable) for as long as
+  it takes; the retry banner counts every attempt, and you can interrupt at
+  any time. A network outage rides out: the task resumes on its own when the
+  network returns.
+- A stream frame that does not decode — a keep-alive, a comment, a provider's
+  protocol extension — is skipped; a generation that completes past a bad frame
+  is not killed by it.
+- Non-retryable errors (auth, billing, a bad request) still stop the call
+  immediately.
+
 ## Configuration
 
 eisencode reads `eisencode.json` / `eisencode.jsonc` from the project and

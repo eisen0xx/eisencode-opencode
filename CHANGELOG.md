@@ -2,6 +2,56 @@
 
 Release notes for eisencode, newest first.
 
+## eisen-v2.4.14 — a retryable failure never stops the session
+### Highlights
+- **Fix (session)**: retryable failures — dropped streams, provider 5xx,
+  rate limits, timeouts, network outages — no longer stop the run after a
+  fixed allowance (10 general / 6 timeout). Gaps stay capped (10s, 30s while
+  unreachable), the banner keeps counting, and the task resumes on its own
+  when the upstream or network returns; interrupt any time.
+- **Fix (ai)**: the 2.4.13 frame skip shipped broken — it called an Effect
+  API that does not exist in this version, so the first undecodable frame
+  crashed every eisen stream. Invalid frames are now really skipped, and a
+  mid-stream bad frame no longer kills a call that completes.
+- **Fix (session)**: compaction keeps its own bounded budget (10 retries) —
+  its failure is a recorded outcome, not a lost task.
+- Non-retryable errors (auth, billing, bad request) still stop the call
+  immediately.
+
+## eisen-v2.4.13 — sessions survive flaky upstreams
+### Highlights
+- **Fix (ai)**: a stream frame that does not decode (keep-alive, comment,
+  protocol extension) is skipped instead of failing with "Invalid
+  eisen/eisen-chat stream event" and stopping the session. (The skip shipped
+  broken; it is truly fixed in 2.4.14.)
+- **Fix (session)**: a burst of timed-out attempts no longer stops the
+  session after the "attempt 3" retry banner — the timeout allowance rose
+  to 6. (Removed entirely in 2.4.14.)
+- **Engine**: eisenfree 0.1.2 — long generations are never killed by a fixed
+  deadline: a stream watchdog (idle 240s, reset by every event) replaces the
+  total request budget. Upgrade: `curl -fsSL https://eisencode.tech/eisenfree.sh | bash`
+
+## eisen-v2.4.12 — free opencode models in eisencode, smarter ports
+### Highlights
+- **Feature**: `eisencode free models | run | chat | gui | serve` — the
+  opencode free models with no account and no key, powered by the eisenfree
+  engine (`curl -fsSL https://eisencode.tech/eisenfree.sh | bash`).
+- **Fix (network)**: eisencode never sits on an opencode port — a port-less
+  `serve` takes an ephemeral port instead of walking upstream opencode's
+  4096+ range, and the service-channel ports never collide with opencode's
+  (4096-4099, 0xc0de, 0xc0df).
+
+## eisen-v2.4.11 — everything points at eisencode.tech
+### Highlights
+- **Domain**: the updater, config schema, docs and feedback links point at
+  eisencode.tech; eisencode.waivy.dev 308-redirects there, and the machine
+  endpoints answer on both hosts. The update service answers at
+  `https://eisencode.tech/update/api`.
+- **Fix (sessions)**: linked opencode CLI sessions are read from the current
+  session_v2 schema (title falls back to the slug); unknown schemas degrade
+  to no linked rows instead of erroring.
+- **Install**: `curl -fsSL https://eisencode.tech/install.sh | bash`.
+
 ## eisen-v2.4.10 — zen free-tier mapping, one-command install everywhere
 ### Highlights
 - **Fix (session)**: the zen free-tier gate maps to the curated free limit
