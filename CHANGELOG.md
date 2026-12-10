@@ -2,6 +2,26 @@
 
 Release notes for eisencode, newest first.
 
+## eisen-v2.4.15 — open opencode sessions; the updater always finds a release
+### Highlights
+- **Feature (session)**: opencode sessions are now openable everywhere, not
+  just listed. `eisencode -s <session-id>` (and `run`, `--continue` and the
+  TUI's session list) imports a session created by the local `opencode` CLI
+  with its full message history — keeping the original id — and resumes it
+  inside eisencode; importing twice simply opens it. Selecting a `[by
+  opencode]` row in the TUI opens it, and the GUI's session search lists
+  opencode sessions and imports them on open. The opencode database is only
+  ever read.
+- **Fix (updater)**: `eisencode upgrade` again finds releases: the update
+  check falls back to the public GitHub releases of eisen0xx/eisencode-install
+  when eisencode.tech does not answer, and a curl-method upgrade falls back
+  to the repo's installer the same way. Self-update keeps working from any
+  install (curl, npm, bun, pnpm, yarn, brew, winget).
+- New endpoints: `GET /api/experimental/session/linked-opencode` (sessions
+  not yet imported) and `POST /api/experimental/session/import-opencode`
+  (idempotent import). `EISEN_OPENCODE_DB` overrides the opencode database
+  location.
+
 ## eisen-v2.4.14 — a retryable failure never stops the session
 ### Highlights
 - **Fix (session)**: retryable failures — dropped streams, provider 5xx,

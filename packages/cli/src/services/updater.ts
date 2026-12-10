@@ -312,62 +312,51 @@ const make = Effect.gen(function* () {
     }
   }
 
+  // A failed source (network error, non-200, bad JSON) falls through to the
+  // next one; the caller decides what "nothing answered" means.
+  const fetchJson = Effect.fnUntraced(function* (url: string) {
+    return yield* Effect.tryPromise({
+      try: (signal) =>
+        fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) }).then((response) =>
+          response.ok ? response.json() : undefined,
+        ),
+      catch: () => undefined,
+    }).pipe(Effect.orElseSucceed(() => undefined))
+  })
+
   const release = Effect.fnUntraced(function* (method?: Method) {
     const distribution = method === "brew" ? "homebrew" : "npm"
     // Homebrew Core builds its formula on its own schedule, so the tap release does not describe it.
     const core = method === "brew" && installedFormula === "eisencode"
-    const response = yield* Effect.tryPromise({
-      try: (signal) =>
-        fetch(
-          core
-            ? "https://formulae.brew.sh/api/formula/eisencode.json"
-            : `https://eisencode.tech/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(EISENCODE_ARTIFACT)}/${distribution}?current=${encodeURIComponent(EISENCODE_VERSION)}`,
-          {
-            signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-          },
-        ),
-      catch: (cause) =>
-        new UpgradeError(
-          {
-            title: "Could not check for Eisencode updates",
-            detail: errorDetail(cause),
-            retry: "Check your network, then run eisencode upgrade again.",
-          },
-          { cause },
-        ),
-    })
-    if (!response.ok)
-      return yield* Effect.fail(
-        new UpgradeError({
-          title: "Could not check for Eisencode updates",
-          detail: `The update service returned HTTP ${response.status}.`,
-          retry: "Try again in a few minutes.",
-        }),
-      )
-    const data: { version?: string; metadata?: { package?: string }; versions?: { stable?: string } } =
-      yield* Effect.tryPromise({
-        try: () => response.json(),
-        catch: (cause) =>
-          new UpgradeError(
-            {
-              title: "Could not read the Eisencode update information",
-              detail: errorDetail(cause),
-              retry: "Try again in a few minutes.",
-            },
-            { cause },
-          ),
-      })
-    const version = core ? data.versions?.stable : data.version
-    const packageName = core ? "eisencode" : data.metadata?.package
-    if (!version || !packageName)
-      return yield* Effect.fail(
-        new UpgradeError({
-          title: "Could not read the Eisencode update information",
-          detail: "The update service returned incomplete release information.",
-          retry: "Try again in a few minutes.",
-        }),
-      )
-    return { package: packageName, version }
+    if (core) {
+      const data = (yield* fetchJson("https://formulae.brew.sh/api/formula/eisencode.json")) as {
+        versions?: { stable?: string }
+      } | undefined
+      const version = data?.versions?.stable
+      if (version && parseReleaseVersion(version)) return { package: "eisencode", version }
+    } else {
+      // eisencode.tech is the canonical update service; the public GitHub release of the
+      // install repo is the fallback, so updates keep working before (or without) the
+      // domain serving /update/api.
+      const data = (yield* fetchJson(
+        `https://eisencode.tech/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(EISENCODE_ARTIFACT)}/${distribution}?current=${encodeURIComponent(EISENCODE_VERSION)}`,
+      )) as { version?: string; metadata?: { package?: string } } | undefined
+      if (data?.version && data.metadata?.package && parseReleaseVersion(data.version))
+        return { package: data.metadata.package, version: data.version }
+      const github = (yield* fetchJson(
+        "https://api.github.com/repos/eisen0xx/eisencode-install/releases/latest",
+      )) as { tag_name?: string } | undefined
+      const tag = github?.tag_name?.replace(/^eisen-v/, "")
+      if (tag && parseReleaseVersion(tag)) return { package: "eisencode", version: tag }
+    }
+    return yield* Effect.fail(
+      new UpgradeError({
+        title: "Could not check for Eisencode updates",
+        detail:
+          "No update service answered: eisencode.tech/update/api and the GitHub releases of eisen0xx/eisencode-install were both unreachable.",
+        retry: "Check your network, then run eisencode upgrade again.",
+      }),
+    )
   })
 
   // WinGet moderates every submission, so only its own index knows which release it can install.
@@ -537,13 +526,22 @@ const make = Effect.gen(function* () {
           yield* fs.makeDirectory(global.cache, { recursive: true })
           const directory = yield* temporaryDirectory("update-")
           const installer = path.join(directory, "install")
-          yield* runUpgrade({
-            method,
-            command: ["curl", "-fsSL", "-o", installer, "https://eisencode.tech/v2/install"],
-            displayCommand: ["curl", "-fsSL", "https://eisencode.tech/v2/install"],
-            title: "Could not download the Eisencode installer",
-            retry: "Check your network, then run eisencode upgrade again.",
-          })
+          // eisencode.tech is canonical; the install repo's installer is the fallback,
+          // so a curl upgrade keeps working before (or without) the domain serving /v2/install.
+          const download = (url: string) =>
+            runUpgrade({
+              method,
+              command: ["curl", "-fsSL", "-o", installer, url],
+              displayCommand: ["curl", "-fsSL", url],
+              title: "Could not download the Eisencode installer",
+              retry: "Check your network, then run eisencode upgrade again.",
+            })
+          const primary = yield* download("https://eisencode.tech/v2/install").pipe(
+            Effect.option,
+            Effect.orElseSucceed(() => Option.none()),
+          )
+          if (Option.isNone(primary))
+            yield* download("https://github.com/eisen0xx/eisencode-install/raw/main/install-eisencode.sh")
           return yield* retaining(
             method,
             runUpgrade({
