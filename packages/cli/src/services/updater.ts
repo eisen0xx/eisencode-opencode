@@ -314,6 +314,16 @@ const make = Effect.gen(function* () {
 
   // A failed source (network error, non-200, bad JSON) falls through to the
   // next one; the caller decides what "nothing answered" means.
+  const fetchText = Effect.fnUntraced(function* (url: string) {
+    return yield* Effect.tryPromise({
+      try: (signal) =>
+        fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) }).then((response) =>
+          response.ok ? response.text() : undefined,
+        ),
+      catch: () => undefined,
+    }).pipe(Effect.orElseSucceed(() => undefined))
+  })
+
   const fetchJson = Effect.fnUntraced(function* (url: string) {
     return yield* Effect.tryPromise({
       try: (signal) =>
@@ -343,6 +353,13 @@ const make = Effect.gen(function* () {
       )) as { version?: string; metadata?: { package?: string } } | undefined
       if (data?.version && data.metadata?.package && parseReleaseVersion(data.version))
         return { package: data.metadata.package, version: data.version }
+      // The release's version.txt is a plain CDN download with no API rate limit, so shared
+      // and corporate addresses keep updating even when api.github.com throttles them.
+      const text = yield* fetchText(
+        "https://github.com/eisen0xx/eisencode-install/releases/latest/download/version.txt",
+      )
+      const version = text?.trim()
+      if (version && parseReleaseVersion(version)) return { package: "eisencode", version }
       const github = (yield* fetchJson(
         "https://api.github.com/repos/eisen0xx/eisencode-install/releases/latest",
       )) as { tag_name?: string } | undefined
