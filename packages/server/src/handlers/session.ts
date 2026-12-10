@@ -3,6 +3,7 @@ import { Session } from "@eisencode/core/session"
 import { SessionStats } from "@eisencode/core/session/stats"
 import { SessionTitle } from "@eisencode/core/session/title"
 import { SessionTransfer } from "@eisencode/core/session/transfer"
+import { SessionImportOpencode } from "@eisencode/core/session/import-opencode"
 import { InstructionEntry } from "@eisencode/core/session/instruction-entry"
 import { Form } from "@eisencode/core/form"
 import { DateTime, Effect, Stream } from "effect"
@@ -38,6 +39,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
   Effect.gen(function* () {
     const session = yield* Session.Service
     const transfer = yield* SessionTransfer.Service
+    const opencodeImport = yield* SessionImportOpencode.Service
     const instructions = yield* InstructionEntry.Service
     const instances = yield* Instance.Service
     const requireSession = (sessionID: Session.ID) =>
@@ -143,6 +145,27 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 ),
               ),
           }
+        }),
+      )
+      .handle(
+        "session.importOpencode",
+        Effect.fn(function* (ctx) {
+          return {
+            data: yield* opencodeImport.import({ sessionID: ctx.payload.sessionID }).pipe(
+              Effect.catchTag(
+                "SessionImportOpencode.NotFoundError",
+                (error) => missingSession(new Session.NotFoundError({ sessionID: error.sessionID })),
+              ),
+              Effect.catchTag("Session.NotFoundError", missingSession),
+              Effect.catchTag("Session.MessageDecodeError", failedMessageDecode),
+            ),
+          }
+        }),
+      )
+      .handle(
+        "session.linkedOpencode",
+        Effect.fn(function* (ctx) {
+          return { data: yield* opencodeImport.linked({ limit: ctx.query.limit }) }
         }),
       )
       .handle(

@@ -1,5 +1,5 @@
 import { useDialog, useDialogLayer } from "@eisencode/ui/context/dialog"
-import { startTransition } from "solid-js"
+import { createSignal, startTransition } from "solid-js"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -10,6 +10,10 @@ import { CommandPaletteView } from "./dialog"
 
 const RECENT_LIMIT = 10
 
+const BY_OPENCODE = "[by opencode]"
+
+type LinkedOpencodeSession = { id: string; title?: string; time_updated: number }
+
 export function DialogSessionSearch() {
   const dialog = useDialog()
   const layer = useDialogLayer()
@@ -19,6 +23,35 @@ export function DialogSessionSearch() {
   const registry = useServers()
 
   const servers = registry.visible.filter((conn) => !isServerFailed(global.servers.health[ServerConnection.key(conn)]))
+
+  // Linked opencode sessions, fetched once per dialog open. Only ids eisencode
+  // does not know yet come back, so a row is always import-on-open.
+  const [linked, setLinked] = createSignal<Map<ServerConnection.Key, LinkedOpencodeSession[]>>(new Map())
+  for (const conn of servers) {
+    const key = ServerConnection.key(conn)
+    if (linked().has(key)) continue
+    const ctx = global.serverCtx(key)
+    if (!ctx) continue
+    const snapshot = linked()
+    snapshot.set(key, [])
+    setLinked(new Map(snapshot))
+    void ctx.sdk.api.experimental.session
+      .linkedOpencode({}, {})
+      .then((result) => {
+        const rows = Array.isArray(result)
+          ? result
+          : result && "data" in result && Array.isArray(result.data)
+            ? result.data
+            : []
+        const current = linked()
+        current.set(
+          key,
+          rows.map((row) => ({ id: String(row.id), title: row.title ?? undefined, time_updated: row.time_updated })),
+        )
+        setLinked(new Map(current))
+      })
+      .catch(() => undefined)
+  }
 
   const loaders = servers.flatMap((conn) => {
     const ctx = global.serverCtx(ServerConnection.key(conn))
@@ -58,9 +91,38 @@ export function DialogSessionSearch() {
   })
 
   const items = (query: string) => {
-    const entries = loaders
-      .flatMap((loader) => loader.items(query))
-      .toSorted((a, b) => (b.updated ?? 0) - (a.updated ?? 0))
+    const needle = query.trim().toLowerCase()
+    const linkedEntries = servers.flatMap((conn) => {
+      const key = ServerConnection.key(conn)
+      const tag = registry.tag(conn)
+
+      return (linked().get(key) ?? [])
+        .filter(
+          (session) =>
+            !needle ||
+            (session.title ?? "").toLowerCase().includes(needle) ||
+            session.id.toLowerCase().includes(needle),
+        )
+        .map(
+          (session): CommandPaletteEntry => ({
+            id: `opencode-${session.id}`,
+            type: "session",
+            title: session.title || language.t("command.session.new"),
+            description:
+              servers.length < 2 || !tag
+                ? BY_OPENCODE
+                : language.t("palette.session.location", { project: BY_OPENCODE, server: tag }),
+            category: language.t("command.category.session"),
+            sessionID: session.id,
+            server: key,
+            directory: undefined,
+            updated: session.time_updated,
+          }),
+        )
+    })
+    const entries = [...loaders.flatMap((loader) => loader.items(query)), ...linkedEntries].toSorted(
+      (a, b) => (b.updated ?? 0) - (a.updated ?? 0),
+    )
 
     return query ? entries : entries.slice(0, RECENT_LIMIT)
   }
@@ -70,11 +132,23 @@ export function DialogSessionSearch() {
 
     const { server, sessionID } = item
     const directory = item.project?.worktree ?? item.directory
+    const isLinked = (linked().get(server) ?? []).some((session) => session.id === sessionID)
 
     dialog.close(layer?.id)
 
-    if (directory) global.serverCtx(server)?.projects.touch(directory)
-    void startTransition(() => tabs.select(tabs.addSessionTab({ server, sessionId: sessionID })))
+    const open = () => {
+      if (directory) global.serverCtx(server)?.projects.touch(directory)
+      void startTransition(() => tabs.select(tabs.addSessionTab({ server, sessionId: sessionID })))
+    }
+
+    if (!isLinked) return open()
+
+    // An opencode row imports with its full history first (idempotent), then opens.
+    void global
+      .serverCtx(server)
+      ?.sdk.api.experimental.session.importOpencode({ sessionID }, {})
+      .then(open)
+      .catch(() => undefined)
   }
 
   // Each server is its own source, so a slow or failing server never holds back or hides another's sessions.

@@ -21,6 +21,7 @@ import { Worktree } from "@eisencode/core/worktree"
 import { Session } from "@eisencode/core/session"
 import { Instance } from "@eisencode/core/instance/service"
 import { SessionTransfer } from "@eisencode/core/session/transfer"
+import { SessionImportOpencode } from "@eisencode/core/session/import-opencode"
 import { InstructionEntry } from "@eisencode/core/session/instruction-entry"
 import { ShellSelect } from "@eisencode/core/shell/select"
 import { Shell } from "@eisencode/core/shell"
@@ -87,6 +88,7 @@ const applicationServiceNodes = [
   Session.node,
   Instance.node,
   SessionTransfer.node,
+  SessionImportOpencode.node,
   InstructionEntry.node,
   SdkPlugins.node,
   PluginUpdate.node,

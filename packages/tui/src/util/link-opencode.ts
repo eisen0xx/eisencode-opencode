@@ -21,7 +21,8 @@ export type LinkedSession = {
   project_id: string
 }
 
-const dbPath = () => path.join(homedir(), ".local/share/opencode/opencode.db")
+const dbPath = () =>
+  process.env.EISEN_OPENCODE_DB ?? path.join(homedir(), ".local/share/opencode/opencode.db")
 
 function sqliteAvailable(): boolean {
   return process.env.EISEN_LINK_SQLITE === "0" ? false : true

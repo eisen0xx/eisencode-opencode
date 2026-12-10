@@ -244,6 +244,47 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
       ),
     )
     .add(
+      HttpApiEndpoint.post("session.importOpencode", "/api/experimental/session/import-opencode", {
+        payload: Schema.Struct({
+          sessionID: Schema.String,
+        }),
+        success: Schema.Struct({ data: PublicSessionInfo }),
+        error: [SessionNotFoundError, UnknownError],
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.importOpencode",
+          summary: "Import an opencode session",
+          description:
+            "Import a session created by the local `opencode` CLI, with its full message history, keeping its id. Idempotent: an already-imported session returns its info as-is.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.get("session.linkedOpencode", "/api/experimental/session/linked-opencode", {
+        query: Schema.Struct({
+          limit: Schema.NumberFromString.pipe(Schema.decodeTo(PositiveInt), Schema.optional).annotate({
+            description: "Maximum number of linked sessions to return. Defaults to the newest 50.",
+          }),
+        }),
+        success: Schema.Struct({
+          data: Schema.Array(
+            Schema.Struct({
+              id: Schema.String,
+              title: Schema.String.pipe(Schema.optional),
+              time_updated: Schema.Number,
+              directory: Schema.String,
+            }).annotate({ identifier: "Session.LinkedOpencode" }),
+          ),
+        }),
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.linkedOpencode",
+          summary: "List opencode sessions",
+          description: "Sessions in the local opencode CLI store, newest first.",
+        }),
+      ),
+    )
+    .add(
       HttpApiEndpoint.get("session.export", "/api/experimental/session/:sessionID/export", {
         params: { sessionID: Session.ID },
         query: Schema.Struct({

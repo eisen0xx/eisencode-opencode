@@ -89,6 +89,10 @@ import type {
   ExperimentalSessionStatsOutput,
   ExperimentalSessionImportInput,
   ExperimentalSessionImportOutput,
+  ExperimentalSessionImportOpencodeInput,
+  ExperimentalSessionImportOpencodeOutput,
+  ExperimentalSessionLinkedOpencodeInput,
+  ExperimentalSessionLinkedOpencodeOutput,
   ExperimentalSessionExportInput,
   ExperimentalSessionExportOutput,
   ExperimentalSessionSkillInput,
@@ -1112,6 +1116,30 @@ export function make(options: ClientOptions) {
               body: { info: input["info"], messages: input["messages"], location: input["location"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 409],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        importOpencode: (input: ExperimentalSessionImportOpencodeInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalSessionImportOpencodeOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/session/import-opencode`,
+              body: { sessionID: input["sessionID"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 500],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        linkedOpencode: (input?: ExperimentalSessionLinkedOpencodeInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalSessionLinkedOpencodeOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/session/linked-opencode`,
+              query: { limit: input?.["limit"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401],
               empty: false,
             },
             requestOptions,

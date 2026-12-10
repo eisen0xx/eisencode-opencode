@@ -186,7 +186,8 @@ export function DialogSessionList() {
     }
 
     // Linked opencode CLI sessions (settings: Session > Link opencode sessions).
-    // Rows are read-only and tagged [by opencode] on the right of the title.
+    // Selecting one imports it with its history (idempotent) and opens it;
+    // rows are tagged [by opencode] on the right of the title.
     const linkedRows = linkEnabled(config as Record<string, unknown>)
       ? readLinkedSessions()
           .filter((s) => !sessionMap.has(s.id))
@@ -262,6 +263,24 @@ export function DialogSessionList() {
       }
       onMove={() => setToDelete(undefined)}
       onSelect={(option) => {
+        if (data.session.get(option.value) === undefined) {
+          // A linked opencode session: import it with its full history
+          // (idempotent) and open it. Failures keep the dialog open with a toast.
+          void client.api.experimental.session
+            .importOpencode({ sessionID: option.value })
+            .then(() => {
+              route.navigate({ type: "session", sessionID: option.value })
+              dialog.clear()
+            })
+            .catch((error) => {
+              toast.show({
+                message: `Failed to open opencode session: ${errorMessage(error)}`,
+                variant: "error",
+                duration: 5000,
+              })
+            })
+          return
+        }
         route.navigate({ type: "session", sessionID: option.value })
         dialog.clear()
       }}

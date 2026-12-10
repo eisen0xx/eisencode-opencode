@@ -14,7 +14,7 @@ import { EISENCODE_ARTIFACT, EISENCODE_CHANNEL, EISENCODE_HIGHLIGHTS, EISENCODE_
 import { Env } from "../../env"
 import { Service } from "@eisencode/client/effect/service"
 import { Eisencode } from "@eisencode/client/promise"
-import { findSession } from "../../session-target"
+import { findSession, importOpencodeSession } from "../../session-target"
 import { errorMessage } from "../../util/error"
 
 export default Runtime.handler(Commands, (input) =>
@@ -66,13 +66,26 @@ export default Runtime.handler(Commands, (input) =>
     )
     const session = Option.getOrUndefined(input.session)
     // A missing --session ID becomes the ID of the session the first prompt creates.
-    const sessionExists =
+    let sessionExists =
       session !== undefined &&
       (yield* Effect.tryPromise({
         try: () =>
           findSession(Eisencode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }), session),
         catch: (cause) => new Error(errorMessage(cause)),
       })) !== undefined
+    if (session !== undefined && !sessionExists) {
+      // The id may belong to a session the local opencode CLI created: import
+      // it with its full history and open it (importing twice is open).
+      sessionExists =
+        (yield* Effect.tryPromise({
+          try: () =>
+            importOpencodeSession(
+              Eisencode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }),
+              session,
+            ),
+          catch: () => undefined,
+        })) !== undefined
+    }
     const updater = yield* Updater.Service
     let installing: string | undefined
     let latest: Updater.RunResult | undefined

@@ -154,6 +154,8 @@ export type SessionStatsToolUsage = {
 
 export type SessionStatsActivity = { date: string; steps: number }
 
+export type SessionLinkedOpencode = { id: string; title?: string | undefined; time_updated: number; directory: string }
+
 export type InstructionEntryKey = string
 
 export type EventID = string
@@ -4073,6 +4075,14 @@ export type ExperimentalSessionImportInput = {
 }
 
 export type ExperimentalSessionImportOutput = { data: SessionInfo }["data"]
+
+export type ExperimentalSessionImportOpencodeInput = { readonly sessionID: string }
+
+export type ExperimentalSessionImportOpencodeOutput = { data: SessionInfo }["data"]
+
+export type ExperimentalSessionLinkedOpencodeInput = { readonly limit?: number | undefined }
+
+export type ExperimentalSessionLinkedOpencodeOutput = { data: Array<SessionLinkedOpencode> }["data"]
 
 export type ExperimentalSessionExportInput = { readonly sessionID: string; readonly sanitize?: boolean | undefined }
 

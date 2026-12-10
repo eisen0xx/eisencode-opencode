@@ -563,6 +563,23 @@ export type ExperimentalSessionImportOperation<E = never> = (
   input: ExperimentalSessionImportInput,
 ) => Effect.Effect<ExperimentalSessionImportOutput, E>
 
+export type ExperimentalSessionImportOpencodeInput = { readonly sessionID: string }
+export type ExperimentalSessionImportOpencodeOutput = Session.Info
+export type ExperimentalSessionImportOpencodeOperation<E = never> = (
+  input: ExperimentalSessionImportOpencodeInput,
+) => Effect.Effect<ExperimentalSessionImportOpencodeOutput, E>
+
+export type ExperimentalSessionLinkedOpencodeInput = { readonly limit?: number | undefined }
+export type ExperimentalSessionLinkedOpencodeOutput = ReadonlyArray<{
+  readonly id: string
+  readonly title?: string | undefined
+  readonly time_updated: number
+  readonly directory: string
+}>
+export type ExperimentalSessionLinkedOpencodeOperation<E = never> = (
+  input?: ExperimentalSessionLinkedOpencodeInput,
+) => Effect.Effect<ExperimentalSessionLinkedOpencodeOutput, E>
+
 export type ExperimentalSessionExportInput = { readonly sessionID: Session.ID; readonly sanitize?: boolean | undefined }
 export type ExperimentalSessionExportOutput = {
   readonly info: Session.Info
@@ -1444,6 +1461,8 @@ export type ExperimentalSessionLogOperation<E = never> = (
 export interface ExperimentalSessionApi<E = never> {
   readonly stats: ExperimentalSessionStatsOperation<E>
   readonly import: ExperimentalSessionImportOperation<E>
+  readonly importOpencode: ExperimentalSessionImportOpencodeOperation<E>
+  readonly linkedOpencode: ExperimentalSessionLinkedOpencodeOperation<E>
   readonly export: ExperimentalSessionExportOperation<E>
   readonly skill: ExperimentalSessionSkillOperation<E>
   readonly wait: ExperimentalSessionWaitOperation<E>

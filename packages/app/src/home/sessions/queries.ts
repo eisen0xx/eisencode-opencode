@@ -37,7 +37,16 @@ export async function lookupHomeSession(ctx: ServerCtx, sessionID: string, signa
     if (!isSessionNotFoundError(cause, sessionID)) throw cause
   })
 
-  return session && !session.time.archived ? session : undefined
+  if (session) return session.time.archived ? undefined : session
+
+  // An unknown id may be a session the local opencode CLI created: import it
+  // with its full history (idempotent) so it opens like any other session.
+  const imported = await ctx.sdk.api.experimental.session
+    .importOpencode({ sessionID }, { signal })
+    .catch(() => undefined)
+    .then((result) => (result && "data" in result ? result.data : result))
+
+  return imported && !imported.time.archived ? imported : undefined
 }
 
 /** Quiet projects can be missing entirely from the bounded server-wide index. Search each checkout directly. */

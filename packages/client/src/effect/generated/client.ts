@@ -95,6 +95,10 @@ import type {
   ExperimentalSessionStatsOutput,
   ExperimentalSessionImportInput,
   ExperimentalSessionImportOutput,
+  ExperimentalSessionImportOpencodeInput,
+  ExperimentalSessionImportOpencodeOutput,
+  ExperimentalSessionLinkedOpencodeInput,
+  ExperimentalSessionLinkedOpencodeOutput,
   ExperimentalSessionExportInput,
   ExperimentalSessionExportOutput,
   ExperimentalSessionSkillInput,
@@ -847,6 +851,24 @@ const EndpointExperimentalSessionImport =
       ),
     )
 
+const EndpointExperimentalSessionImportOpencode =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionImportOpencodeInput) =>
+    preserveEffect<ExperimentalSessionImportOpencodeOutput>()(
+      raw["session.importOpencode"]({ payload: { sessionID: input["sessionID"] } }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
+const EndpointExperimentalSessionLinkedOpencode =
+  (raw: RawClient["server.session"]) => (input?: ExperimentalSessionLinkedOpencodeInput) =>
+    preserveEffect<ExperimentalSessionLinkedOpencodeOutput>()(
+      raw["session.linkedOpencode"]({ query: { limit: input?.["limit"] } }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
 const EndpointExperimentalSessionExport =
   (raw: RawClient["server.session"]) => (input: ExperimentalSessionExportInput) =>
     preserveEffect<ExperimentalSessionExportOutput>()(
@@ -911,6 +933,8 @@ const EndpointExperimentalSessionLog = (raw: RawClient["server.session"]) => (in
 const adaptGroupExperimentalSession = (raw: RawClient["server.session"]) => ({
   stats: EndpointExperimentalSessionStats(raw),
   import: EndpointExperimentalSessionImport(raw),
+  importOpencode: EndpointExperimentalSessionImportOpencode(raw),
+  linkedOpencode: EndpointExperimentalSessionLinkedOpencode(raw),
   export: EndpointExperimentalSessionExport(raw),
   skill: EndpointExperimentalSessionSkill(raw),
   wait: EndpointExperimentalSessionWait(raw),

@@ -105,6 +105,10 @@ async function selectSession(input: {
 }) {
   const explicit = input.session ? await findSession(input.client, input.session, input.signal) : undefined
   if (input.session && !explicit) {
+    // The id may belong to a session the local opencode CLI created: import
+    // it with its full history and open it (importing twice is open).
+    const linked = await importOpencodeSession(input.client, input.session, input.signal)
+    if (linked) return { session: linked }
     if (input.fork) throw new Error("Session not found")
     return { session: undefined }
   }
@@ -163,6 +167,30 @@ export function findSession(client: EisencodeClient, sessionID: string, signal?:
     if (error && typeof error === "object" && "_tag" in error && error._tag === "SessionNotFoundError") return undefined
     throw error
   })
+}
+
+/**
+ * Import a session the local opencode CLI created (the source database is
+ * only read) and return its eisencode info. Undefined when the id is not a
+ * local opencode session — callers keep their "create with this id" behavior.
+ */
+export async function importOpencodeSession(
+  client: EisencodeClient,
+  sessionID: string,
+  signal?: AbortSignal,
+): Promise<SessionInfo | undefined> {
+  try {
+    const result = (await client.experimental.session.importOpencode(
+      { sessionID },
+      ...requestOptions(signal),
+    )) as { data?: SessionInfo } | SessionInfo
+    if (result && typeof result === "object" && "data" in result && result.data) return result.data
+    return result as SessionInfo | undefined
+  } catch {
+    // not an opencode session, opencode not installed, or the server predates
+    // the endpoint — every failure falls back to "unknown id"
+    return undefined
+  }
 }
 
 async function latestSession(
