@@ -205,13 +205,19 @@ const make = Effect.gen(function* () {
     return values.findLast((value) => value !== undefined) ?? "notify"
   })
 
-  const exec = Effect.fnUntraced(function* (command: string[], timeout: Duration.Input = "30 seconds") {
+  const exec = Effect.fnUntraced(function* (
+    command: string[],
+    timeout: Duration.Input = "30 seconds",
+    env?: Record<string, string>,
+  ) {
     // The prefix's npm and the package's postinstall run `node` from PATH, which may be missing or belong to another
     // Node install, so put the prefix's own node first.
     const options =
       command[0] === prefixNpm
         ? { env: { PATH: [npmBin, process.env.PATH].filter(Boolean).join(path.delimiter) }, extendEnv: true }
-        : undefined
+        : env
+          ? { env, extendEnv: true }
+          : undefined
     return yield* appProcess
       .run(ChildProcess.make(command[0], command.slice(1), options), {
         timeout,
@@ -234,6 +240,14 @@ const make = Effect.gen(function* () {
     process.platform === "win32" ? "eisencode.exe" : "eisencode",
   )
   const curlBinary = yield* fs.realPath(curlPath).pipe(Effect.orElseSucceed(() => curlPath))
+  // The installer's default bin directory; copies there are curl installs too.
+  const installerPath = path.resolve(
+    global.home,
+    ".local",
+    "bin",
+    process.platform === "win32" ? "eisencode.exe" : "eisencode",
+  )
+  const installerBinary = yield* fs.realPath(installerPath).pipe(Effect.orElseSucceed(() => installerPath))
 
   // On Windows a bare `bash` may be the WSL launcher, which cannot run the installer against Windows paths.
   const installerBash = Effect.fnUntraced(function* () {
@@ -252,7 +266,7 @@ const make = Effect.gen(function* () {
   })
 
   const method = Effect.fnUntraced(function* () {
-    if (executable === curlBinary) return "curl"
+    if (executable === curlBinary || executable === installerBinary) return "curl"
     if (installedFormula) return "brew"
     if (installedWinget) return "winget"
     if (!installedPackage || installedOwner) return
@@ -442,7 +456,7 @@ const make = Effect.gen(function* () {
     // Only the installed binary is at stake; source checkouts run inside bun or node.
     const owned =
       method === "curl"
-        ? executable === curlBinary
+        ? executable === curlBinary || executable === installerBinary
         : method === "winget"
           ? installedWinget
           : installedPackage !== undefined
@@ -458,6 +472,7 @@ const make = Effect.gen(function* () {
     readonly displayCommand?: string[]
     readonly title?: string
     readonly retry?: string
+    readonly env?: Record<string, string>
   }) => {
     const failure = (detail: string, cause?: unknown) =>
       new UpgradeError(
@@ -469,7 +484,7 @@ const make = Effect.gen(function* () {
         },
         cause === undefined ? undefined : { cause },
       )
-    return exec(input.command, "5 minutes").pipe(
+    return exec(input.command, "5 minutes", input.env).pipe(
       Effect.flatMap((result) =>
         result.code === 0 ? Effect.succeed(result) : Effect.fail(failure(resultDetail(result))),
       ),
@@ -566,6 +581,9 @@ const make = Effect.gen(function* () {
               command: [bash, installer, "--version", version, "--no-modify-path"],
               displayCommand: ["eisencode", "upgrade", version, "--method", "curl"],
               title: "The Eisencode installer failed",
+              // The installer replaces the running copy, wherever this copy lives
+              // (~/.eisencode/bin or ~/.local/bin).
+              env: { EISEN_BIN_DIR: path.dirname(executable) },
             }),
           )
         }
