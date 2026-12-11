@@ -5,6 +5,7 @@ import { Bus } from "@eisencode/core/bus"
 import { SessionRestart } from "@eisencode/core/session/execution/restart"
 import { Automation } from "@eisencode/core/automation"
 import { SessionSearchBuild } from "@eisencode/core/session/search-build"
+import { UniversalSessions } from "@eisencode/core/session/universal"
 import { InstallationEvent } from "@eisencode/schema/installation-event"
 import { hasPtyConnectTicketURL } from "@eisencode/protocol/groups/pty"
 import { hasPersistentPtyConnectTicketURL } from "@eisencode/protocol/groups/persistent-pty"
@@ -132,6 +133,11 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     yield* Effect.forkIn(Context.get(context, Automation.Service).run, applicationScope)
     // Likewise the one-time session search build, once a location has sqlite_fts on.
     yield* Effect.forkIn(Context.get(context, SessionSearchBuild.Service).run, applicationScope)
+    // Universal sessions: opencode history is imported before the routes serve,
+    // so `eisencode -s <session>` finds it on the first request, then a loop
+    // keeps both apps' databases in step while this server runs.
+    yield* Context.get(context, UniversalSessions.Service).initial
+    yield* Effect.forkIn(Context.get(context, UniversalSessions.Service).run, applicationScope)
     yield* Ref.set(machinesFlag, yield* machinesEnabled.pipe(Effect.provide(context)))
     yield* Ref.set(application, Option.some(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()))
     yield* status.ready

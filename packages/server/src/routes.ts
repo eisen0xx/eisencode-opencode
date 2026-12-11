@@ -36,6 +36,7 @@ import { LocationActivity } from "@eisencode/core/location-activity"
 import { Identity } from "@eisencode/core/machine/identity"
 import { Machines } from "@eisencode/core/machine/machines"
 import { SessionSearchBuild } from "@eisencode/core/session/search-build"
+import { UniversalSessions } from "@eisencode/core/session/universal"
 import { ModelsDev } from "@eisencode/core/models-dev"
 import { SessionRestart } from "@eisencode/core/session/execution/restart"
 import { Automation } from "@eisencode/core/automation"
@@ -106,6 +107,7 @@ const applicationServiceNodes = [
   // Started with the server, so its leader election and polling resume jobs even before anyone calls the video API.
   VideoGeneration.node,
   SessionSearchBuild.node,
+  UniversalSessions.node,
   Workspace.node,
   // The machine list: where a carrier hands over the workers dialing in from other computers.
   Machines.node,

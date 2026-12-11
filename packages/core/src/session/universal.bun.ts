@@ -1,0 +1,682 @@
+/**
+ * Universal sessions: one conversation history shared by eisencode and opencode.
+ *
+ * The two apps each keep their own database — eisencode the `session_v2`
+ * storage, opencode (1.x) the `session`/`message`/`part` storage — but the row
+ * shapes are close enough to translate. This service keeps both files in step
+ * while the server runs, so a session stopped in either app resumes in the
+ * other with the whole conversation intact:
+ *
+ * - a session that either app does not have yet is copied across,
+ * - messages the other app has not seen are appended (INSERT OR IGNORE, so a
+ *   re-sync or a simultaneous write is always safe),
+ * - a session handled last by eisencode gets a trailing `[eisencode]` badge in
+ *   its title, `[opencode]` when opencode handled it last, on both sides.
+ *
+ * opencode→eisencode reuses the fork's own V1 transformation (the same code
+ * path the one-time V1 migration uses), so parts, tools and reasoning carry
+ * over with the app's own decoders rather than a lossy hand mapping.
+ *
+ * Runtime: the foreign database is opened through `bun:sqlite` with a busy
+ * timeout alongside opencode's own process, exactly like `eisen-sync` did;
+ * every statement is idempotent, so concurrent writers cannot corrupt either
+ * side. The server awaits {@link Interface.initial} before serving — so
+ * `eisencode -s <session>` finds the session on the very first request — then
+ * forks {@link Interface.run} like `Automation.run`.
+ */
+
+import { Context, Effect, Layer, Option, Queue } from "effect"
+import { eq, sql } from "drizzle-orm"
+import { existsSync } from "node:fs"
+import { createHash } from "node:crypto"
+import path from "node:path"
+import type { Database as SQLiteDatabase } from "bun:sqlite"
+
+import { Database } from "../database/database.js"
+import { Project } from "../project.js"
+import { SessionMessageTable, SessionTable } from "./sql.js"
+import { EventSequenceTable } from "../event/sql.js"
+import { Bus } from "../bus.js"
+import { transformSession, type SourceMessage, type SourcePart } from "../database/v1-migration.bun.js"
+import { makeGlobalNode } from "@eisencode/util/effect/app-node"
+import { Global } from "@eisencode/util/global"
+import { AbsolutePath } from "../schema.js"
+import { SessionSchema } from "./schema.js"
+import { SessionMessage } from "./message.js"
+
+export interface Interface {
+  /**
+   * One both-direction pass before the routes go live, bounded by a timeout so
+   * a huge foreign database cannot stall startup: whatever it does not finish,
+   * the loop takes over. Failures are logged and swallowed — universal
+   * sessions must never keep the server from booting.
+   */
+  readonly initial: Effect.Effect<void>
+  /** Keeps both databases in step while the server runs: on a tick, and at once when a session turn ends. */
+  readonly run: Effect.Effect<void>
+}
+
+export class Service extends Context.Service<Service, Interface>()("@eisencode/UniversalSessions") {}
+
+/** Interval between background passes, in seconds. */
+const intervalSeconds = () => {
+  const raw = Number(process.env.EISEN_SYNC_INTERVAL ?? "")
+  return Number.isFinite(raw) && raw >= 1 ? raw : 5
+}
+
+/** `EISEN_UNIVERSAL_SESSIONS=0` turns the whole feature off. */
+const enabled = () =>
+  !(process.env.EISEN_UNIVERSAL_SESSIONS === "0" || process.env.EISEN_UNIVERSAL_SESSIONS === "false")
+
+const num = (value: unknown) => {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+/** A trailing `[eisencode]` / `[opencode]` badge is stripped before a new one is applied. */
+const stripBadge = (title: string | null | undefined) =>
+  (title ?? "").replace(/\s*\[(?:eisencode|opencode)\]\s*$/, "").trim()
+
+type ForeignSession = {
+  readonly id: string
+  readonly directory: string
+  readonly slug: string | null
+  readonly title: string | null
+  readonly version: string | null
+  readonly time_created: number | string | null
+  readonly time_updated: number | string | null
+}
+
+/** Where opencode's database lives: the override the user set, else beside eisencode's own data directory. */
+function foreignPath(data: string) {
+  const override = process.env.EISEN_OPENCODE_DB || process.env.OPENCODE_DB
+  if (override) return override
+  // global.data is `<data root>/eisencode`; opencode sits beside it.
+  return path.join(path.dirname(data), "opencode", "opencode.db")
+}
+
+/** Opens the foreign database for the duration of one pass, WAL-tolerant and with a busy timeout like `eisen-sync`. */
+const openForeign = (file: string) =>
+  Effect.promise(() => import("bun:sqlite")).pipe(
+    Effect.map((sqlite) => {
+      const source = new sqlite.Database(file, { strict: true })
+      source.run("PRAGMA busy_timeout = 10000")
+      return source
+    }),
+    Effect.option,
+  )
+
+/** The tables the sync reads and writes; anything less is not an opencode v1 database. */
+function isV1(source: SQLiteDatabase) {
+  const names = new Set(
+    source
+      .query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all()
+      .map((row) => row.name),
+  )
+  return names.has("session") && names.has("message") && names.has("part")
+}
+
+// --- opencode → eisencode ------------------------------------------------------
+
+const importSession = Effect.fnUntraced(function* (
+  db: Database.Interface["db"],
+  project: Project.Interface,
+  source: SQLiteDatabase,
+  session: ForeignSession,
+) {
+  const messages = source
+    .query<SourceMessage, [string]>(
+      "SELECT id, session_id, time_created, time_updated, data FROM message WHERE session_id = ? ORDER BY time_created, id",
+    )
+    .all(session.id) as SourceMessage[]
+  const parts = source
+    .query<SourcePart, [string]>(
+      "SELECT id, message_id, session_id, time_created, time_updated, data FROM part WHERE session_id = ? ORDER BY id",
+    )
+    .all(session.id) as SourcePart[]
+  const row = {
+    id: SessionSchema.ID.make(session.id),
+    project_id: Project.ID.global,
+    workspace_id: null,
+    parent_id: null,
+    fork_session_id: null,
+    fork_boundary: null,
+    slug: session.slug || "universal",
+    directory: session.directory,
+    path: null,
+    title: session.title,
+    version: session.version || "opencode",
+    share_url: null,
+    summary_additions: null,
+    summary_deletions: null,
+    summary_files: null,
+    summary_diffs: null,
+    metadata: null,
+    cost: 0,
+    tokens_input: 0,
+    tokens_output: 0,
+    tokens_reasoning: 0,
+    tokens_cache_read: 0,
+    tokens_cache_write: 0,
+    revert: null,
+    permission: null,
+    agent: null,
+    model: null,
+    time_created: num(session.time_created),
+    time_updated: num(session.time_updated),
+    time_busy: null,
+    time_idle: null,
+    time_viewed: null,
+    idle_outcome: null,
+    time_compacting: null,
+    time_archived: null,
+    time_suspended: null,
+    resume_attempts: 0,
+  } satisfies typeof SessionTable.$inferInsert
+  const transformed = transformSession({
+    session: row as unknown as typeof SessionTable.$inferSelect,
+    messages,
+    parts,
+  })
+  return yield* db
+    .transaction((tx) =>
+      Effect.gen(function* () {
+        const sessionID = SessionSchema.ID.make(session.id)
+        const existing = yield* tx
+          .select({ id: SessionTable.id })
+          .from(SessionTable)
+          .where(eq(SessionTable.id, sessionID))
+          .get()
+          .pipe(Effect.orDie)
+        let copied = 0
+        if (existing === undefined) {
+          // The directory decides which project's session list the import
+          // belongs to; an unresolvable one stays under the global project,
+          // like the V1 migration. A hung lookup must not stall the pass.
+          const owner = yield* project
+            .resolve(AbsolutePath.make(session.directory || path.sep))
+            .pipe(Effect.timeoutOption("3 seconds"))
+          const resolved = Option.getOrUndefined(owner)
+          row.project_id = resolved?.id ?? Project.ID.global
+          yield* tx.insert(SessionTable).values(row).onConflictDoNothing().run().pipe(Effect.orDie)
+          copied++
+        }
+        const seen = new Set(
+          (
+            yield* tx
+              .select({ id: SessionMessageTable.id })
+              .from(SessionMessageTable)
+              .where(eq(SessionMessageTable.session_id, sessionID))
+              .all()
+              .pipe(Effect.orDie)
+          ).map((message) => message.id),
+        )
+        const latest = yield* tx
+          .select({ seq: SessionMessageTable.seq })
+          .from(SessionMessageTable)
+          .where(eq(SessionMessageTable.session_id, sessionID))
+          .orderBy(sql`${SessionMessageTable.seq} desc`)
+          .get()
+          .pipe(Effect.orDie)
+        let seq = latest?.seq ?? -1
+        for (const message of transformed.messages) {
+          if (seen.has(message.id as SessionMessage.ID)) continue
+          seq++
+          yield* tx
+            .insert(SessionMessageTable)
+            .values({
+              id: SessionMessage.ID.make(message.id),
+              session_id: sessionID,
+              type: message.type,
+              seq,
+              time_created: message.time_created,
+              time_updated: message.time_updated,
+              data: sql`${JSON.stringify(message.data)}`,
+            })
+            .onConflictDoNothing()
+            .run()
+            .pipe(Effect.orDie)
+          copied++
+        }
+        if (seq >= 0)
+          yield* tx
+            .insert(EventSequenceTable)
+            .values({ aggregate_id: session.id, seq, owner_id: null })
+            .onConflictDoUpdate({
+              target: EventSequenceTable.aggregate_id,
+              set: { seq: sql`max(${EventSequenceTable.seq}, excluded.seq)`, owner_id: null },
+            })
+            .run()
+            .pipe(Effect.orDie)
+        // The session row catches up with the foreign side so the next pass
+        // over it is quiet; a fresh import also takes the transformed agent,
+        // model and usage totals, exactly like the V1 migration.
+        yield* tx
+          .update(SessionTable)
+          .set({
+            time_updated: sql`max(${SessionTable.time_updated}, ${num(session.time_updated)})`,
+            ...(existing === undefined ? transformed.session : {}),
+          })
+          .where(eq(SessionTable.id, sessionID))
+          .run()
+          .pipe(Effect.orDie)
+        return copied
+      }),
+    )
+    .pipe(Effect.orDie)
+})
+
+// --- eisencode → opencode ------------------------------------------------------
+
+type StoredMessage = {
+  readonly id: string
+  readonly type: string
+  readonly seq: number
+  readonly time_created: number
+  readonly time_updated: number
+  readonly data: string
+}
+
+type StoredPart = {
+  readonly message_id: string
+  readonly ordinal: number
+  readonly type: string
+  readonly data: string
+}
+
+type Tokens = { readonly input: number; readonly output: number; readonly reasoning: number; readonly cache: { readonly read: number; readonly write: number } }
+
+const isTokens = (value: unknown): value is Tokens =>
+  typeof value === "object" &&
+  value !== null &&
+  ["input", "output", "reasoning"].every((key) => typeof (value as Record<string, unknown>)[key] === "number") &&
+  typeof (value as Record<string, { read?: unknown }>).cache === "object" &&
+  (value as Record<string, unknown>).cache !== null &&
+  typeof (value as { cache: { read?: unknown } }).cache.read === "number" &&
+  typeof (value as { cache: { write?: unknown } }).cache.write === "number"
+
+/**
+ * A session row on the opencode side needs a project; newer v1 schemas make
+ * `session.project_id` NOT NULL. The directory's own project wins, then one
+ * rooted at the same worktree, else a stable project is recorded for it —
+ * deterministic, so re-syncs reuse it.
+ */
+function foreignProjectID(source: SQLiteDatabase, directory: string) {
+  const viaDirectory = source
+    .query<{ project_id: string }, [string]>(
+      "SELECT project_id FROM project_directory WHERE directory = ? ORDER BY time_created DESC LIMIT 1",
+    )
+    .get(directory)
+  if (viaDirectory) return viaDirectory.project_id
+  const viaWorktree = source
+    .query<{ id: string }, [string]>("SELECT id FROM project WHERE worktree = ? ORDER BY time_created DESC LIMIT 1")
+    .get(directory)
+  if (viaWorktree) return viaWorktree.id
+  const now = Date.now()
+  const id = createHash("sha1").update(`eisencode:${directory}`).digest("hex")
+  source
+    .query<void, [string, string, string, string, number, number, string]>(
+      "INSERT OR IGNORE INTO project (id, worktree, vcs, name, time_created, time_updated, sandboxes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(id, directory, "none", path.basename(directory) || directory, now, now, "[]")
+  source
+    .query<void, [string, string, string, string, number]>(
+      "INSERT OR IGNORE INTO project_directory (project_id, directory, type, strategy, time_created) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(id, directory, "primary", "manual", now)
+  return id
+}
+
+const backfillSession = Effect.fnUntraced(function* (
+  db: Database.Interface["db"],
+  source: SQLiteDatabase,
+  session: {
+    readonly id: string
+    readonly title: string | null
+    readonly directory: string
+    readonly slug: string
+    readonly version: string
+    readonly time_created: number
+    readonly time_updated: number
+    readonly project_id: string
+    readonly model: { readonly id: string; readonly providerID: string; readonly variant?: string } | null
+  },
+) {
+  const messages = yield* db.all<StoredMessage>(sql`
+    SELECT id, session_id, type, seq, time_created, time_updated, data FROM session_message
+    WHERE session_id = ${session.id} AND type IN ('user', 'assistant') ORDER BY seq
+  `)
+  const parts = yield* db.all<StoredPart>(sql`
+    SELECT message_id, ordinal, type, data FROM session_part
+    WHERE session_id = ${session.id} ORDER BY message_id, ordinal
+  `)
+  const partsByMessage = Map.groupBy(parts, (part) => part.message_id)
+  // Assistant rows carry the turn's working paths; the project worktree is the
+  // best root available, like opencode's own git-rooted rows.
+  const root =
+    (
+      yield* db.get<{ worktree: string | null }>(
+        sql`SELECT worktree FROM project WHERE id = ${session.project_id}`,
+      )
+    )?.worktree || session.directory
+  // One foreign transaction per session: a half-written session (messages
+  // without their session row) can never be left behind.
+  source.run("BEGIN")
+  return yield* Effect.gen(function* () {
+    const sessionColumns = new Set(
+      source
+        .query<{ name: string }, [string]>("SELECT name FROM pragma_table_info(?)")
+        .all("session")
+        .map((column) => column.name),
+    )
+    const columns = ["id", "directory", "slug", "title", "version", "time_created", "time_updated"]
+    const values: (string | number | null)[] = [
+      session.id,
+      session.directory || process.cwd(),
+      session.slug || "universal",
+      session.title ?? "",
+      session.version || "eisencode",
+      session.time_created,
+      session.time_updated || Date.now(),
+    ]
+    if (sessionColumns.has("project_id")) {
+      columns.push("project_id")
+      values.push(foreignProjectID(source, session.directory || process.cwd()))
+    }
+    source
+      .query<void, (string | number | null)[]>(
+        `INSERT OR IGNORE INTO session (${columns.map((column) => `"${column}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+      )
+      .run(...values)
+    const seen = new Set(
+      source
+        .query<{ id: string }, [string]>("SELECT id FROM message WHERE session_id = ?")
+        .all(session.id)
+        .map((row) => row.id),
+    )
+    let written = 0
+    let previous: string | undefined
+    for (const message of messages) {
+      if (seen.has(message.id)) {
+        previous = message.id
+        continue
+      }
+      let data: Record<string, unknown>
+      try {
+        data = JSON.parse(message.data) as Record<string, unknown>
+      } catch {
+        previous = message.id
+        continue
+      }
+      // eisencode keeps assistant content in session_part rows, with a legacy
+      // inline variant; both carry across, parts first like the reader merges.
+      const inline = Array.isArray(data.content) ? (data.content as ReadonlyArray<Record<string, unknown>>) : []
+      const rowParts = (partsByMessage.get(message.id) ?? []).flatMap((part) => {
+        try {
+          const parsed = JSON.parse(part.data) as Record<string, unknown>
+          return parsed.type === "text" ? [parsed] : []
+        } catch {
+          return []
+        }
+      })
+      const texts =
+        message.type === "user"
+          ? [String(data.text ?? "")]
+          : [...rowParts, ...inline.filter((part) => part.type === "text")].map((part) => String(part.text ?? ""))
+      // Message payloads mirror opencode's own rows, so a resumed session finds
+      // a model it knows: the last user message's model is the session's
+      // current one, assistants carry modelID/providerID at the top level.
+      const messageModel = (data.model as { id?: string; providerID?: string; variant?: string } | undefined) ?? undefined
+      const agent = (data.agent as string | undefined) ?? "build"
+      const payload: Record<string, unknown> =
+        message.type === "user"
+          ? {
+              role: "user",
+              time: { created: message.time_created },
+              agent,
+              ...(session.model || messageModel
+                ? {
+                    model: {
+                      providerID: session.model?.providerID ?? messageModel?.providerID,
+                      modelID: session.model?.id ?? messageModel?.id,
+                    },
+                  }
+                : {}),
+              summary: { diffs: [] },
+            }
+          : {
+              role: "assistant",
+              mode: agent,
+              agent,
+              ...(previous !== undefined ? { parentID: previous } : {}),
+              ...(messageModel?.id && messageModel.providerID
+                ? { modelID: messageModel.id, providerID: messageModel.providerID }
+                : {}),
+              path: { cwd: session.directory, root },
+              ...(typeof data.cost === "number" ? { cost: data.cost } : {}),
+              ...(isTokens(data.tokens)
+                ? {
+                    tokens: {
+                      total: data.tokens.input + data.tokens.output + data.tokens.reasoning + data.tokens.cache.read + data.tokens.cache.write,
+                      ...data.tokens,
+                    },
+                  }
+                : {}),
+              ...(typeof data.finish === "string" && data.finish ? { finish: data.finish } : {}),
+              time: {
+                created: message.time_created,
+                ...(typeof (data.time as { completed?: unknown } | undefined)?.completed === "number"
+                  ? { completed: (data.time as { completed: number }).completed }
+                  : {}),
+              },
+            }
+      source
+        .query<void, [string, string, number, number, string]>(
+          "INSERT OR IGNORE INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)",
+        )
+        .run(message.id, session.id, message.time_created, message.time_updated, JSON.stringify(payload))
+      written++
+      const text = texts.filter(Boolean).join("\n")
+      if (text)
+        source
+          .query<void, [string, string, string, number, number, string]>(
+            "INSERT OR IGNORE INTO part (id, message_id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?)",
+          )
+          .run(
+            `prt_${crypto.randomUUID().replaceAll("-", "")}`,
+            message.id,
+            session.id,
+            message.time_created,
+            message.time_updated,
+            JSON.stringify({ type: "text", text }),
+          )
+      previous = message.id
+    }
+    // Converge the foreign row on this side's clock so a settled session stops re-syncing.
+    const latest = messages.reduce((max, message) => Math.max(max, message.time_updated), session.time_updated)
+    source.query<void, [number, string]>("UPDATE session SET time_updated = max(time_updated, ?) WHERE id = ?").run(
+      Math.max(latest, session.time_updated),
+      session.id,
+    )
+    // opencode's event_sequence counts the session's messages; its v1 message
+    // table has no seq column of its own.
+    const top = num(
+      source.query<{ value: number | null }, [string]>("SELECT COUNT(*) AS value FROM message WHERE session_id = ?").get(session.id)?.value,
+    )
+    source.query<void, [string, number]>("INSERT OR IGNORE INTO event_sequence (aggregate_id, seq) VALUES (?, ?)").run(session.id, top)
+    source
+      .query<void, [number, string]>("UPDATE event_sequence SET seq = max(seq, ?) WHERE aggregate_id = ?")
+      .run(top, session.id)
+    source.run("COMMIT")
+    return written
+  }).pipe(
+    Effect.ensuring(Effect.sync(() => {
+      if (source.inTransaction) source.run("ROLLBACK")
+    })),
+  )
+})
+
+// --- indicators ------------------------------------------------------------------
+
+const applyIndicators = Effect.fnUntraced(function* (
+  db: Database.Interface["db"],
+  source: SQLiteDatabase,
+  shared: ReadonlyArray<string>,
+) {
+  for (const id of shared) {
+    const row = yield* db
+      .select({ title: SessionTable.title })
+      .from(SessionTable)
+      .where(eq(SessionTable.id, SessionSchema.ID.make(id)))
+      .get()
+      .pipe(Effect.orDie)
+    if (row === undefined) continue
+    const foreign = source.query<{ title: string | null }, [string]>("SELECT title FROM session WHERE id = ?").get(id)
+    if (foreign === null || foreign === undefined) continue
+    const eLatest = num(
+      (
+        yield* db.get<{ value: number | null }>(
+          sql`SELECT max(time_updated) AS value FROM session_message WHERE session_id = ${id}`,
+        )
+      )?.value,
+    )
+    const oLatest = num(
+      source
+        .query<{ value: number | null }, [string]>("SELECT max(time_updated) AS value FROM message WHERE session_id = ?")
+        .get(id)?.value,
+    )
+    const badge = eLatest >= oLatest ? "[eisencode]" : "[opencode]"
+    const want = `${stripBadge(row.title)} ${badge}`.trim()
+    if (row.title !== want)
+      yield* db
+        .update(SessionTable)
+        .set({ title: want })
+        .where(eq(SessionTable.id, SessionSchema.ID.make(id)))
+        .run()
+        .pipe(Effect.orDie)
+    if (foreign.title !== want)
+      source.query<void, [string, string]>("UPDATE session SET title = ? WHERE id = ?").run(want, id)
+  }
+})
+
+// --- one pass -----------------------------------------------------------------------
+
+type SideRow = { readonly id: string; readonly time_updated: number | string | null }
+
+const pass = Effect.fnUntraced(function* (
+  db: Database.Interface["db"],
+  project: Project.Interface,
+  data: string,
+) {
+  const file = foreignPath(data)
+  if (!existsSync(file)) return
+  const opened = yield* openForeign(file)
+  if (Option.isNone(opened)) return
+  const source = opened.value
+  try {
+    if (!isV1(source)) {
+      yield* Effect.logWarning("universal sessions: not an opencode v1 database, skipping", { file })
+      return
+    }
+    const eRows = yield* db.all<SideRow>(sql`SELECT id, time_updated FROM session_v2`)
+    const oRows = source.query<SideRow, []>("SELECT id, time_updated FROM session").all()
+    const eMap = new Map(eRows.map((row) => [row.id, num(row.time_updated)]))
+    const oMap = new Map(oRows.map((row) => [row.id, num(row.time_updated)]))
+    let imported = 0
+    for (const [id, updated] of oMap) {
+      if ((eMap.get(id) ?? -Infinity) >= updated) continue
+      const session = source
+        .query<ForeignSession, [string]>(
+          "SELECT id, directory, slug, title, version, time_created, time_updated FROM session WHERE id = ?",
+        )
+        .get(id)
+      if (session === null || session === undefined) continue
+      const copied = yield* importSession(db, project, source, session)
+      if (copied > 0) imported++
+    }
+    let backfilled = 0
+    for (const [id, updated] of eMap) {
+      if ((oMap.get(id) ?? -Infinity) >= updated) continue
+      const session = yield* db
+        .select()
+        .from(SessionTable)
+        .where(eq(SessionTable.id, SessionSchema.ID.make(id)))
+        .get()
+        .pipe(Effect.orDie)
+      if (session === undefined) continue
+      const written = yield* backfillSession(db, source, {
+        id: session.id,
+        title: session.title ?? null,
+        directory: session.directory,
+        slug: session.slug,
+        version: session.version,
+        time_created: session.time_created,
+        time_updated: session.time_updated,
+        project_id: session.project_id,
+        model: session.model ?? null,
+      })
+      if (written > 0) backfilled++
+    }
+    if (imported + backfilled > 0)
+      yield* Effect.logDebug("universal sessions synced", { imported, backfilled })
+    yield* applyIndicators(
+      db,
+      source,
+      [...eMap.keys()].filter((id) => oMap.has(id)),
+    )
+  } finally {
+    source.close()
+  }
+})
+
+// --- service --------------------------------------------------------------------------
+
+const layer = Layer.effect(
+  Service,
+  Effect.gen(function* () {
+    if (!enabled()) return Service.of({ initial: Effect.void, run: Effect.void })
+    const db = (yield* Database.Service).db
+    const global = yield* Global.Service
+    const bus = yield* Bus.Service
+    const project = yield* Project.Service
+
+    const one = pass(db, project, global.data).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("universal sessions pass failed", { cause })),
+    )
+    const initial = one.pipe(
+      Effect.timeout(`${Math.max(intervalSeconds() * 6, 30)} seconds`),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("universal sessions initial pass did not finish", { cause }),
+      ),
+      Effect.asVoid,
+    )
+    // A finished turn means new messages this side: push them across at once
+    // instead of waiting out the interval; the sliding queue collapses a burst.
+    const wake = yield* Queue.sliding<void>(1)
+    const unsubscribe = yield* bus.listen((event) =>
+      event.type === "session.execution.succeeded" ||
+      event.type === "session.execution.failed" ||
+      event.type === "session.execution.interrupted"
+        ? Queue.offer(wake, void 0)
+        : Effect.void,
+    )
+    yield* Effect.addFinalizer(() => unsubscribe)
+    const run = Effect.gen(function* () {
+      while (true) {
+        yield* Effect.raceFirst(
+          Effect.sleep(`${intervalSeconds()} seconds`),
+          Queue.take(wake).pipe(Effect.andThen(Effect.sleep("500 millis"))),
+        )
+        yield* one
+      }
+    }).pipe(Effect.catchCause((cause) => Effect.logError("universal sessions loop stopped", { cause })))
+    return Service.of({ initial, run })
+  }),
+)
+
+export const node = makeGlobalNode({
+  service: Service,
+  layer,
+  deps: [Database.node, Global.node, Bus.node, Project.node],
+})
