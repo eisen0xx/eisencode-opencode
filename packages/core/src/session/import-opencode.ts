@@ -28,6 +28,7 @@ import { Database } from "../database/database.js"
 import { V1Migration } from "../database/v1-migration.js"
 import { SessionTransfer as SessionTransferData } from "@eisencode/schema/session-transfer"
 import { SessionTransfer } from "./transfer.js"
+import { SessionSchema } from "./schema.js"
 
 export class NotFoundError extends Schema.TaggedError<NotFoundError>()(
   "SessionImportOpencode.NotFoundError",
@@ -75,7 +76,11 @@ export const layer = Layer.effect(
           .pipe(
             // A session that was already imported opens as-is; importing twice
             // is "give me that session", not a conflict.
-            Effect.catchTag("SessionTransfer.ImportConflictError", () => sessions.get(input.sessionID)),
+            Effect.catchTag("SessionTransfer.ImportConflictError", () =>
+              sessions.get(SessionSchema.ID.make(input.sessionID)),
+            ),
+            // The session vanished between the conflict and the lookup: that is "not found".
+            Effect.catchTag("Session.NotFoundError", () => new NotFoundError({ sessionID: input.sessionID })),
           )
         return imported
       }),
@@ -86,7 +91,9 @@ export const layer = Layer.effect(
         const linked = readLinked(input?.limit ?? 50)
         if (linked.length === 0) return []
         const existing = new Set(
-          (yield* db.all<{ id: string }>(sql`select id from session_v2`)).map((row) => row.id),
+          (yield* db
+            .all<{ id: string }>(sql`select id from session_v2`)
+            .pipe(Effect.orDie)).map((row) => row.id),
         )
         return linked.filter((session) => !existing.has(session.id))
       }),
@@ -151,27 +158,6 @@ type SourceMessage = {
   readonly data: unknown
 }
 
-type SessionRow = {
-  readonly id: string
-  readonly parent_id: string | null
-  readonly title: string | null
-  readonly agent: string | null
-  readonly model: string | null
-  readonly cost: number | null
-  readonly tokens_input: number | null
-  readonly tokens_output: number | null
-  readonly tokens_reasoning: number | null
-  readonly tokens_cache_read: number | null
-  readonly tokens_cache_write: number | null
-  readonly time_created: number | null
-  readonly time_updated: number | null
-  readonly time_busy: number | null
-  readonly time_idle: number | null
-  readonly time_viewed: number | null
-  readonly time_archived: number | null
-  readonly directory: string | null
-}
-
 const SESSION_SELECT = `
   select id,
     coalesce(parent_id, '') as parent_id,
@@ -213,7 +199,6 @@ function readSource(
       if (!session) return undefined
       const messages = readV2Messages(db, sessionID)
       if (messages === undefined) return undefined
-      return { info: projectInfo(session), messages, directory: String(session.directory ?? "") || undefined }
       return { info: projectInfo(session), messages, directory: String(session.directory ?? "") || undefined }
     }
     if (tables.has('"session"') || tables.has("session")) {
