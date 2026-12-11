@@ -1,4 +1,5 @@
 import { $ } from "bun"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 import { brotliCompress, constants } from "node:zlib"
@@ -7,6 +8,11 @@ import { collectFiles } from "./files"
 
 export async function buildAppArchive(channel: string, version: string, options?: { skipBuild?: boolean }) {
   if (options?.skipBuild) return AppArchive.encode([])
+  // The web archive is identical for every build target; a prebuilt one (from a
+  // target whose vite build succeeded) can be reused instead of re-running vite
+  // in every target build — cross-target builds otherwise retry on it repeatedly.
+  const prebuilt = String(process.env.EISENCODE_APP_ARCHIVE_FILE ?? "")
+  if (prebuilt && existsSync(prebuilt)) return new Uint8Array(await Bun.file(prebuilt).arrayBuffer())
   const root = path.resolve(import.meta.dirname, "../../app")
   await $`bun run build`.cwd(root).env({
     ...process.env,
