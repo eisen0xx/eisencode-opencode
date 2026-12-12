@@ -346,8 +346,14 @@ const Root = Spec.make(typeof EISENCODE_CLI_NAME === "string" ? EISENCODE_CLI_NA
       ],
     }),
     Spec.make("models", {
-      description: "List all available models",
+      description: "List models you can actually use — linked providers, the eisen house series and the free tier (--all for the whole catalog)",
       globalFlags: ServerFlags,
+      params: {
+        all: Flag.Boolean("all").pipe(
+          Flag.withDescription("List every catalog model instead of only linked and free ones"),
+          Flag.withDefault(false),
+        ),
+      },
     }),
     Spec.make("free", {
       description: "Free opencode models — no account, no key",
