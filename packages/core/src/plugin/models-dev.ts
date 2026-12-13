@@ -110,6 +110,15 @@ function snapshots(data: readonly ModelsDev.Snapshot[]) {
     )
     .map((provider) => ({
       ...provider,
+      // eisencode: the upstream opencode free tier runs keyless. Its gateway
+      // serves the *-free models anonymously, so the provider is activated by
+      // default — the model resolver then falls back to anonymous auth when
+      // no OPENCODE_API_KEY credential exists. Setting that key still
+      // authenticates the paid models, exactly like upstream.
+      info:
+        provider.info.id === "opencode"
+          ? { ...provider.info, activation: "enabled" as const }
+          : provider.info,
       models: provider.models.filter(
         (model) =>
           model.status !== "deprecated" &&

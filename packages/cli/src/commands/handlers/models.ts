@@ -7,7 +7,10 @@ import { Runtime } from "../../framework/runtime"
 import { ServerConnection } from "../../services/server-connection"
 import { waitForPlugins } from "../../services/plugin-startup"
 
-const HOUSE_PROVIDERS = new Set(["eisen", "eisencode", "eisencode-go"])
+// Always listable without a credential: the eisen house series and the
+// upstream opencode provider, whose gateway serves its *-free models
+// anonymously (an OpenCode key, when set, still unlocks the paid ones).
+const HOUSE_PROVIDERS = new Set(["eisen", "eisencode", "eisencode-go", "opencode"])
 
 export default Runtime.handler(
   Commands.commands.models,
