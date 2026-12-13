@@ -53,7 +53,15 @@ const ForkBatchSize = 500
 const insertParts = (db: DatabaseService, rows: ReadonlyArray<typeof SessionPartTable.$inferInsert>) =>
   Effect.forEach(
     DatabaseBatch.insertBatches(SessionPartTable, rows),
-    (batch) => db.insert(SessionPartTable).values(batch).run().pipe(Effect.orDie),
+    // eisencode: a message whose row was skipped as a duplicate takes its parts
+    // with it, so replays stay idempotent here too.
+    (batch) =>
+      db
+        .insert(SessionPartTable)
+        .values(batch)
+        .onConflictDoNothing({ target: [SessionPartTable.message_id, SessionPartTable.ordinal] })
+        .run()
+        .pipe(Effect.orDie),
     { discard: true },
   )
 
@@ -258,7 +266,13 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
     )
     yield* Effect.forEach(
       DatabaseBatch.insertBatches(SessionMessageTable, values),
-      (batch) => db.insert(SessionMessageTable).values(batch).run().pipe(Effect.orDie),
+      (batch) =>
+        db
+          .insert(SessionMessageTable)
+          .values(batch)
+          .onConflictDoNothing({ target: [SessionMessageTable.session_id, SessionMessageTable.seq] })
+          .run()
+          .pipe(Effect.orDie),
       { discard: true },
     )
     yield* Effect.forEach(
@@ -817,7 +831,12 @@ const insertMessage = Effect.fnUntraced(function* (
   const timeCreated = DateTime.toEpochMillis(message.time.created)
   // Assistant content goes to session_part rows; the message row keeps an empty envelope.
   const parts = stored.type === "assistant" ? stored.content : []
-  yield* db
+  // eisencode: two writers racing on one session (a TUI on each side of the
+  // opencode/eisencode split, or switchModel during a drain) can hand the
+  // projector the same (session_id, seq) twice. The first write wins and the
+  // duplicate is skipped, instead of failing the projection and wedging the
+  // session mid-drain with a spinner that never ends.
+  const inserted = yield* db
     .insert(SessionMessageTable)
     .values({
       id: message.id,
@@ -827,8 +846,11 @@ const insertMessage = Effect.fnUntraced(function* (
       time_created: timeCreated,
       data: "content" in data && parts.length > 0 ? { ...data, content: [] } : data,
     })
-    .run()
+    .onConflictDoNothing({ target: [SessionMessageTable.session_id, SessionMessageTable.seq] })
+    .returning({ id: SessionMessageTable.id })
+    .get()
     .pipe(Effect.orDie)
+  if (!inserted) return
   const partRows = parts.map((part, ordinal) => ({
     message_id: message.id,
     session_id: event.data.sessionID,

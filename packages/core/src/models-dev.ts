@@ -691,6 +691,9 @@ const CacheMeta = Schema.Struct({
 // provider is always present alongside the upstream catalog.
 const defaultSource = "https://eisencode.tech/api/models-dev"
 
+/** The upstream origin the default mirror falls back to when it fails. */
+const upstreamSource = "https://models.dev"
+
 // The experimental v2 API, limited to the model types eisencode keeps, with the hidden OpenAI subscription lists included.
 export const catalogPath = `/experimental/v2.0/api.json?type=${TYPES.join(",")}&include=${OPENAI_SUBSCRIPTIONS.join(",")}`
 
@@ -770,8 +773,8 @@ export const layer = (options?: Options) =>
         yield* kv.remove(metaKey)
       })
 
-      const fetchPath = (path: string, etag?: string) =>
-        HttpClientRequest.get(`${source}${path}`).pipe(
+      const fetchPath = (base: string, path: string, etag?: string) =>
+        HttpClientRequest.get(`${base}${path}`).pipe(
           HttpClientRequest.setHeader("User-Agent", userAgent),
           HttpClientRequest.setHeaders(etag ? { "If-None-Match": etag } : {}),
           http.execute,
@@ -786,12 +789,21 @@ export const layer = (options?: Options) =>
         )
 
       const fetchApi = Effect.fn("ModelsDev.fetchApi")(function* (etag?: string) {
-        return yield* fetchPath(catalogPath, etag).pipe(
+        return yield* fetchPath(source, catalogPath, etag).pipe(
           // A custom mirror may only serve the v1 catalog, which is converted when decoded.
           Effect.catchIf(
             (error) =>
               source !== defaultSource && HttpClientError.isHttpClientError(error) && error.response?.status === 404,
-            () => fetchPath("/api.json", etag),
+            () => fetchPath(source, "/api.json", etag),
+          ),
+          // eisencode: the eisencode.tech mirror has had outages (404s, 5xx,
+          // timeouts). The identical catalog lives at models.dev itself, so a
+          // failing default mirror falls back to the real origin instead of
+          // logging "Failed to fetch models.dev" every five minutes and running
+          // without the catalog.
+          Effect.catchIf(
+            () => source === defaultSource,
+            () => fetchPath(upstreamSource, catalogPath, etag),
           ),
         )
       })

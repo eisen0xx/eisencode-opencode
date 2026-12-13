@@ -160,7 +160,9 @@ const layer = Layer.effect(
         if (input.workspaceID) conditions.push(eq(SessionTable.workspace_id, input.workspaceID))
         if ("project" in input) conditions.push(eq(SessionTable.project_id, input.project))
         if ("project" in input && input.subpath !== undefined) conditions.push(eq(SessionTable.path, input.subpath))
-        if (input.search) conditions.push(sql`${SessionTable.title} GLOB ${titlePattern(input.search)}`)
+        if (input.search)
+          for (const pattern of titlePatterns(input.search))
+            conditions.push(sql`${SessionTable.title} GLOB ${pattern}`)
         if (input.parentID !== undefined)
           conditions.push(
             input.parentID === null ? isNull(SessionTable.parent_id) : eq(SessionTable.parent_id, input.parentID),
@@ -309,6 +311,19 @@ export const node = makeGlobalNode({ service: Service, layer, deps: [Database.no
 // register a lowercase function everywhere. GLOB is case-sensitive but supports character classes, so each cased
 // letter becomes a class of its single-character case forms ("т" -> "[тТ]"). The LIKE wildcards % and _ keep their
 // meaning, and GLOB metacharacters are wrapped in a class so they stay literal as they were under LIKE.
+// eisencode: a query with several words used to need the exact substring in the
+// title, so "eisen house" found nothing unless one followed the other. Split the
+// query on whitespace and AND one GLOB per term, so every word just has to
+// appear somewhere in the title, in any order. % and _ keep their wildcard
+// meaning within a term.
+function titlePatterns(search: string) {
+  return search
+    .trim()
+    .split(/\s+/)
+    .filter((term) => term.length > 0)
+    .map((term) => titlePattern(term))
+}
+
 function titlePattern(search: string) {
   const chars = Array.from(search, (char) => {
     if (char === "%") return "*"
