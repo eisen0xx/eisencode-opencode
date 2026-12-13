@@ -79,8 +79,8 @@
       "default": "./src/database/v1-migration.noop.ts"
     },
     "#universal-sessions": {
-      "types": "./src/session/universal.bun.ts",
-      "bun": "./src/session/universal.bun.ts",
+      "types": "./src/session/universal.noop.ts",
+      "bun": "./src/session/universal.noop.ts",
       "node": "./src/session/universal.noop.ts",
       "workerd": "./src/session/universal.noop.ts",
       "default": "./src/session/universal.noop.ts"

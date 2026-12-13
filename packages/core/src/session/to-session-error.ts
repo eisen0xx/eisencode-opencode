@@ -42,9 +42,9 @@ const MODEL_BUDGET_LIMIT_MESSAGE = "You've reached the spend limit for this mode
 
 // The eisen provider rides the shared zen upstream, whose free-tier gate answers with OpenCode's
 // own wording (no FreeUsageLimitError marker) on any of its envelopes — the summary message, the
-// raw body, or a relayed stream chunk — and with or without a 429 status. A capacity signal from
-// that lane is an eisencode free-tier limit, so it goes through the curated free-limit UX instead
-// of surfacing OpenCode's upsell verbatim.
+// raw body, or a relayed stream chunk — and with or without a 429 status. The opencode provider
+// rides that same upstream with the same wording, so the endpoint — not the text — decides whose
+// limit it is (see upstreamFreeLimit).
 const UPSTREAM_FREE_LIMIT_TEXT =
   /free (?:usage )?limit (?:reached|exceeded)|free models work in opencode|subscribe to opencode go|opencode\.ai\/go/i
 
@@ -52,6 +52,36 @@ function isUpstreamFreeLimit(reason: AIError["reason"]): boolean {
   return (
     UPSTREAM_FREE_LIMIT_TEXT.test(reason.message) || UPSTREAM_FREE_LIMIT_TEXT.test(reason.body ?? "")
   )
+}
+
+// The opencode provider's own lane: the request went to opencode.ai, so the
+// limit is theirs — the gateway's message and its links pass through
+// verbatim, under a neutral quota type with none of eisencode's free-limit
+// UX attached. The eisen lanes ride the same zen gateway with the same
+// wording, so the endpoint decides whose limit it is, not the text.
+const OPENCODE_HOST = /(^|\.)opencode\.ai$/
+
+function isOpenCodeLane(reason: AIError["reason"]): boolean {
+  // HTTP refusals carry the endpoint on `http`; transport errors on `url`.
+  const url = "http" in reason && reason.http !== undefined ? reason.http.url : "url" in reason ? reason.url : undefined
+  if (url === undefined) return false
+  return OPENCODE_HOST.test(URL.parse(url)?.hostname ?? "")
+}
+
+/** The gateway's own message, from the JSON envelope most free-limit refusals use. */
+function upstreamMessage(reason: AIError["reason"]): string | undefined {
+  try {
+    const body = JSON.parse(reason.body ?? "") as { error?: { message?: unknown } }
+    return typeof body.error?.message === "string" ? body.error.message : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function upstreamFreeLimit(reason: AIError["reason"]): SessionError.Error {
+  if (isOpenCodeLane(reason))
+    return { ...providerError("provider.quota", reason), message: upstreamMessage(reason) ?? reason.message }
+  return { ...providerError("provider.free-limit", reason), message: FREE_USAGE_LIMIT_MESSAGE }
 }
 
 export function toSessionError(cause: unknown): SessionError.Error {
@@ -62,16 +92,14 @@ export function toSessionError(cause: unknown): SessionError.Error {
     if (cause.reason.body?.includes("subscription_sharing_workplace_individual_usage_limit_exceeded"))
       return providerError("provider.chatgpt-workspace-limit", cause.reason)
     // Same envelope-independence for the zen free-tier gate, matched by wording (see above).
-    if (isUpstreamFreeLimit(cause.reason))
-      return { ...providerError("provider.free-limit", cause.reason), message: FREE_USAGE_LIMIT_MESSAGE }
+    if (isUpstreamFreeLimit(cause.reason)) return upstreamFreeLimit(cause.reason)
     switch (cause.reason._tag) {
       case "RateLimit":
         return providerError("provider.rate-limit", cause.reason)
       case "Authentication":
         return providerError("provider.auth", cause.reason)
       case "QuotaExceeded":
-        if (cause.reason.body?.includes("FreeUsageLimitError"))
-          return { ...providerError("provider.free-limit", cause.reason), message: FREE_USAGE_LIMIT_MESSAGE }
+        if (cause.reason.body?.includes("FreeUsageLimitError")) return upstreamFreeLimit(cause.reason)
         if (cause.reason.body?.includes("BudgetLimitError")) return budgetLimit(cause.reason)
         if (cause.reason.body?.includes("GoUsageLimitError")) return goLimit(cause.reason)
         return providerError("provider.quota", cause.reason)

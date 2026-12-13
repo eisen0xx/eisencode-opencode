@@ -7,6 +7,7 @@ import { Database } from "../database/database.js"
 import { DatabaseBatch } from "../database/batch.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
+import { SessionLinked } from "./linked.js"
 import type { SessionSchema } from "./schema.js"
 import { Instructions } from "../instructions/index.js"
 import { InstructionState } from "./instruction-state.js"
@@ -212,8 +213,9 @@ const messageEntries = Effect.fnUntraced(function* (
     .orderBy(asc(SessionMessageTable.seq))
     .all()
     .pipe(Effect.orDie)
+  const merged = yield* SessionLinked.merge(db, sessionID, rows, { dropForeign: compaction !== undefined })
   const decoded = yield* Effect.forEach(
-    yield* SessionBlob.hydrate(db, yield* withParts(db, rows)),
+    yield* SessionBlob.hydrate(db, yield* withParts(db, merged)),
     (row) => decodeMessageRow(row).pipe(Effect.map((message) => ({ seq: row.seq, message }))),
     { concurrency: 1 },
   )

@@ -1,11 +1,8 @@
 /**
- * The workerd and plain-node variant of universal sessions: none.
- *
- * Sharing history with an opencode database needs a second SQLite connection
- * beside the app's own, which the Durable Object runtime does not offer. The
- * server (the bun process behind the CLI, desktop and `eisencode serve`) runs
- * the real implementation; this stub keeps the same service shape so the
- * routes and boot code compile unchanged on runtimes without it.
+ * Universal sessions were retired in 2.4.22: nothing copies history between
+ * the eisencode and opencode databases any more. Linked sessions read
+ * opencode history live instead. This stub keeps the module shape in case a
+ * runtime resolves it.
  */
 
 import { Context, Effect, Layer } from "effect"

@@ -8,6 +8,7 @@ import { AbsolutePath, PositiveInt, RelativePath } from "@eisencode/schema/schem
 import { Database } from "../database/database.js"
 import { makeGlobalNode } from "@eisencode/util/effect/app-node"
 import { SessionHistory } from "./history.js"
+import { SessionLinked } from "./linked.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
 import { Session } from "@eisencode/schema/session"
@@ -108,6 +109,10 @@ const layer = Layer.effect(
 
     /** One page of a session's message rows, oldest first within the page when paging backwards. */
     const messageRows = Effect.fnUntraced(function* (input: MessagesInput) {
+      // A linked session's transcript is served live from the opencode
+      // database; only its continuation lives in this table.
+      const linked = yield* SessionLinked.read(db, input)
+      if (linked !== undefined) return linked
       const direction = input.cursor?.direction ?? "next"
       const requestedOrder = input.order ?? "desc"
       const order = direction === "previous" ? (requestedOrder === "asc" ? "desc" : "asc") : requestedOrder

@@ -1,4 +1,9 @@
 /**
+ * RETIRED in 2.4.22. Universal sessions copied history both ways between the
+ * eisencode and opencode databases; nothing may write to the opencode database
+ * any more. Linked sessions (import-opencode.ts + linked.ts) read opencode
+ * history live, in place. This file is kept for reference only — nothing loads it.
+ *
  * Universal sessions: one conversation history shared by eisencode and opencode.
  *
  * The two apps each keep their own database — eisencode the `session_v2`
