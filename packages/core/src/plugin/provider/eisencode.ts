@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
 import { Duration, Effect, Equal, FiberHandle, Option, Schema, Scope, Semaphore, Stream } from "effect"
-import type { IntegrationOAuthMethodRegistration } from "@eisencode/plugin/effect/integration"
 import { define } from "@eisencode/plugin/effect/plugin"
 import type { SessionHttpResponse } from "@eisencode/plugin/effect/session"
 import {
@@ -34,32 +33,12 @@ import { EisencodeArtifacts } from "./eisencode-artifacts.js"
 import { EisencodeWatches } from "./eisencode-watches.js"
 import { ProviderRefresh } from "./refresh.js"
 
-const clientID = "eisencode-cli"
-const methodID = Integration.MethodID.make("device")
-const Device = Schema.Struct({
-  device_code: Schema.String,
-  user_code: Schema.String,
-  verification_uri_complete: Schema.String,
-  expires_in: Schema.Number,
-  interval: Schema.Number,
-})
-const Token = Schema.Struct({
-  access_token: Schema.String,
-  refresh_token: Schema.String,
-  expires_in: Schema.Number,
-  org_id: Schema.optional(Schema.NullOr(Schema.String)),
-})
-const TokenPending = Schema.Struct({ error: Schema.String })
-const DeviceToken = Schema.Union([Token, TokenPending])
-const User = Schema.Struct({ id: Schema.String, email: Schema.String })
-const Org = Schema.Struct({ id: Schema.String, name: Schema.String })
 // Console's 403 when the organization enforces SSO and the user's SSO proof is missing or expired.
 const SsoRequired = Schema.Struct({
   _tag: Schema.Literal("SsoRequired"),
   orgId: Schema.String,
   connectionId: Schema.String,
 })
-const InvalidGrant = Schema.Struct({ error: Schema.Literal("invalid_grant") })
 // Console's 401 when the session behind the access token was revoked or expired.
 const Unauthorized = Schema.Struct({ _tag: Schema.Literal("Unauthorized") })
 // The workspace's instructions arrive whole, its skills as versions whose files download separately.
@@ -98,85 +77,6 @@ class SignedOutError extends Schema.TaggedError<SignedOutError>()("EisencodeCons
   override get message() {
     return `${signedOutMessage}.`
   }
-}
-
-function oauth(http: HttpClient.HttpClient) {
-  return {
-    integrationID: Integration.ID.make("eisen"),
-    method: {
-      id: methodID,
-      type: "oauth",
-      label: "Eisencode account",
-      form: [
-        {
-          key: "server",
-          type: "string",
-          format: "uri",
-          hidden: true,
-          default: ConsoleAccess.defaultServer,
-        },
-      ],
-    },
-    authorize: (answer) =>
-      Effect.gen(function* () {
-        const server = yield* normalizeServer(answer.server ?? ConsoleAccess.defaultServer)
-        const device = yield* post(
-          http,
-          `${server}/auth/device/code`,
-          { client_id: clientID, supports_org_scope: true },
-          Device,
-        )
-        const verification = yield* Effect.try({
-          try: () => {
-            const url = new URL(device.verification_uri_complete, `${server}/`)
-            if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("expected HTTP(S)")
-            return url
-          },
-          catch: (cause) =>
-            new Error(`Invalid device verification URL: ${cause instanceof Error ? cause.message : String(cause)}`),
-        })
-        return {
-          mode: "auto" as const,
-          url: verification.href,
-          instructions: `Enter code: ${device.user_code}`,
-          callback: poll(http, server, device.device_code, Duration.seconds(device.interval)),
-        }
-      }),
-    refresh: (credential) =>
-      Effect.gen(function* () {
-        const response = yield* send(http, `${ConsoleAccess.server(credential)}/auth/device/token`, {
-          grant_type: "refresh_token",
-          refresh_token: credential.refresh,
-          client_id: clientID,
-        })
-        if (response.status === 400) {
-          const body = yield* HttpClientResponse.schemaBodyJson(InvalidGrant)(response).pipe(Effect.option)
-          if (Option.isSome(body)) return yield* new SignedOutError()
-        }
-        const token = yield* HttpClientResponse.filterStatusOk(response).pipe(
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Token)),
-        )
-        // Persist rotated tokens without depending on discovery requests.
-        return {
-          ...credential,
-          access: token.access_token,
-          refresh: token.refresh_token,
-          expires: Date.now() + token.expires_in * 1000,
-          metadata:
-            token.org_id == null
-              ? credential.metadata
-              : {
-                  ...credential.metadata,
-                  orgID: token.org_id,
-                  orgName:
-                    credential.metadata?.orgID === token.org_id && typeof credential.metadata.orgName === "string"
-                      ? credential.metadata.orgName
-                      : token.org_id,
-                },
-        }
-      }),
-    label: (credential) => (typeof credential.metadata?.orgName === "string" ? credential.metadata.orgName : undefined),
-  } satisfies IntegrationOAuthMethodRegistration
 }
 
 export const EisencodePlugin = define<
@@ -469,7 +369,12 @@ export const EisencodePlugin = define<
       editor.update("eisen", (integration) => {
         integration.name = "eisencode"
       })
-      editor.method.update(oauth(http))
+      // API-KEY-ONLY (2026-12-16): the eisen integration registers only the
+      // API-key method. The former OAuth "Eisencode account" device login let
+      // a stored credential silently override the config apiKey on every
+      // request (model-resolver resolves the stored credential first), which
+      // caused the 2026-12-16 alias 401 outage. Account sign-in belongs to
+      // other surfaces; the eisen provider here serves config keys only.
       editor.method.update({ integrationID: "eisen", method: { type: "key", label: "API key (service account)" } })
     })
 
@@ -804,87 +709,3 @@ function normalizeServer(input: unknown) {
   })
 }
 
-function poll(http: HttpClient.HttpClient, server: string, deviceCode: string, interval: Duration.Duration) {
-  const loop = (wait: Duration.Duration): Effect.Effect<Credential.OAuth, unknown> =>
-    Effect.gen(function* () {
-      yield* Effect.sleep(wait)
-      const result = yield* post(
-        http,
-        `${server}/auth/device/token`,
-        {
-          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-          device_code: deviceCode,
-          client_id: clientID,
-        },
-        DeviceToken,
-        false,
-      )
-      if ("access_token" in result) return yield* credential(http, server, result)
-      if (result.error === "authorization_pending") return yield* loop(wait)
-      if (result.error === "slow_down") {
-        return yield* loop(Duration.sum(wait, Duration.seconds(5)))
-      }
-      return yield* Effect.fail(new Error(`Device authorization failed: ${result.error}`))
-    })
-  return loop(interval)
-}
-
-function credential(http: HttpClient.HttpClient, server: string, token: typeof Token.Type) {
-  return Effect.gen(function* () {
-    const [user, orgs] = yield* Effect.all(
-      [
-        get(http, `${server}/api/user`, token.access_token, User),
-        get(http, `${server}/api/orgs`, token.access_token, Schema.Array(Org)),
-      ],
-      { concurrency: 2 },
-    )
-    const org =
-      token.org_id == null
-        ? orgs.toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))[0]
-        : orgs.find((org) => org.id === token.org_id)
-    if (token.org_id != null && !org) {
-      return yield* Effect.fail(new Error(`Eisencode organization not found: ${token.org_id}`))
-    }
-    return Credential.OAuth.make({
-      type: "oauth" as const,
-      methodID,
-      access: token.access_token,
-      refresh: token.refresh_token,
-      expires: Date.now() + token.expires_in * 1000,
-      metadata: {
-        server,
-        accountID: user.id,
-        email: user.email,
-        orgID: org?.id,
-        orgName: org?.name,
-      },
-    })
-  })
-}
-
-function get<S extends Schema.Top>(http: HttpClient.HttpClient, url: string, token: string, schema: S) {
-  return HttpClient.filterStatusOk(http)
-    .execute(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson, HttpClientRequest.bearerToken(token)))
-    .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)))
-}
-
-function post<S extends Schema.Top>(
-  http: HttpClient.HttpClient,
-  url: string,
-  body: Record<string, string | boolean>,
-  schema: S,
-  statusOk = true,
-) {
-  return send(http, url, body).pipe(
-    Effect.flatMap((response) => (statusOk ? HttpClientResponse.filterStatusOk(response) : Effect.succeed(response))),
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-  )
-}
-
-function send(http: HttpClient.HttpClient, url: string, body: Record<string, string | boolean>) {
-  return HttpClientRequest.post(url).pipe(
-    HttpClientRequest.acceptJson,
-    HttpClientRequest.schemaBodyJson(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Boolean])))(body),
-    Effect.flatMap((request) => http.execute(request)),
-  )
-}
