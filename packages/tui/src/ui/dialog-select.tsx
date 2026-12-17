@@ -322,14 +322,30 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
     renderer.on(CliRenderEvents.FRAME, frame)
     onCleanup(() => renderer.off(CliRenderEvents.FRAME, frame))
   })
+  // Content-space row offset of each group's first option (category headers included,
+  // matching rows() and scrollToSelection()). A group entirely above or below the
+  // viewport returns an empty window — clamping to count - 1 used to keep one phantom
+  // row alive per off-screen group and push the real viewport out of view.
+  const groupOffsets = createMemo(() => {
+    const groups = grouped()
+    const offsets: number[] = []
+    let y = 0
+    for (let i = 0; i < groups.length; i++) {
+      const [category, options] = groups[i]!
+      if (category) y += i > 0 ? 2 : 1
+      offsets.push(y)
+      y += options.length
+    }
+    return offsets
+  })
   // The rows a group renders: [startIndex, endIndex) within its options.
   const windowFor = (offset: number, count: number) => {
-    const top = scrollTop()
-    const first = Math.max(0, Math.floor(top) - 1 - overscan)
-    const visible = height() + overscan * 2
-    const start = Math.max(0, Math.min(count - 1, first - offset))
-    const end = Math.min(count, start + Math.max(0, visible - Math.max(0, offset - first)))
-    return [start, Math.max(start, end)] as const
+    const top = Math.floor(scrollTop())
+    const first = top - overscan
+    const last = top + height() + overscan
+    const start = Math.max(0, Math.min(count, first - offset))
+    const end = Math.max(start, Math.min(count, last - offset + 1))
+    return [start, end] as const
   }
 
   const selected = createMemo(() => flat()[store.selected])
@@ -846,11 +862,8 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
                 // would remount every row on each scroll), and each row renders only when it
                 // falls inside the window; hidden rows reserve their cell through Show's
                 // fallback so layout height and row positions stay exact.
-                let offset = 0
-                const groups = grouped()
-                for (let i = 0; i < index(); i++) offset += groups[i]![1]!.length
-                const [start, end] = windowFor(offset, options.length)
-                const hidden = (position: number) => position < start || position >= end
+                const window = createMemo(() => windowFor(groupOffsets()[index()] ?? 0, options.length))
+                const hidden = (position: number) => position < window()[0] || position >= window()[1]
                 return (
                   <>
                     <Show when={category}>
