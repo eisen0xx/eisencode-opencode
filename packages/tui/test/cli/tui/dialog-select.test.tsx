@@ -244,6 +244,42 @@ test("reveals a focus target that arrives below the viewport", async () => {
   }
 })
 
+test("keeps the selected row in view while scrolling a long list", async () => {
+  await using tmp = await tmpdir()
+  const options = Array.from({ length: 40 }, (_, index) => ({ title: `Row ${index}`, value: `row-${index}` }))
+  const select = await mountSelect(tmp.path, options)
+  try {
+    for (let index = 1; index <= 30; index++) {
+      select.app.mockInput.pressArrow("down")
+      await select.app.waitFor(() => select.moved.at(-1) === `row-${index}`)
+      await select.app.waitForFrame((frame) => frame.includes(`Row ${index}`))
+    }
+  } finally {
+    select.app.renderer.destroy()
+  }
+})
+
+test("keeps the selected row in view across category groups", async () => {
+  await using tmp = await tmpdir()
+  const options = ["Today", "Yesterday", "Older"].flatMap((category) =>
+    Array.from({ length: 10 }, (_, index) => ({
+      title: `${category} ${index}`,
+      value: `${category.toLowerCase()}-${index}`,
+      category,
+    })),
+  )
+  const select = await mountSelect(tmp.path, options)
+  try {
+    for (let index = 1; index <= 25; index++) {
+      select.app.mockInput.pressArrow("down")
+      await select.app.waitFor(() => select.moved.at(-1) === options[index]!.value)
+      await select.app.waitForFrame((frame) => frame.includes(options[index]!.title))
+    }
+  } finally {
+    select.app.renderer.destroy()
+  }
+})
+
 test("budgets option content for constrained and full-width large dialogs", () => {
   expect(dialogSelectContentWidth(Math.min(dialogWidth("large"), 62 - 2)) - 7).toBe(41)
   expect(dialogSelectContentWidth(Math.min(dialogWidth("large"), 100 - 2)) - 7).toBe(69)

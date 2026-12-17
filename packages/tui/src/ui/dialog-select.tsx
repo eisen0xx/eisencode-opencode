@@ -67,6 +67,11 @@ export interface DialogSelectProps<T> {
   searchInTitle?: boolean
   /** Placeholder for the search input while it replaces the title, e.g. "Search models". */
   titlePlaceholder?: string
+  /**
+   * Virtualize rows for very large lists (thousands of options). Only the visible window plus
+   * overscan mounts real rows. Small lists stay fully rendered, matching upstream opencode.
+   */
+  virtualize?: boolean
 }
 
 type DialogSelectActionBase<T> = {
@@ -311,9 +316,12 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
   // eisencode: virtualized rows. The full catalog mounts thousands of options; only the
   // visible window (plus overscan) renders real rows, and every other slot is an empty box
   // that keeps the layout height so the scrollbar and scrollToSelection stay accurate.
+  // Opt-in: dialogs that pass `virtualize` (the model catalog) window their rows; every other
+  // dialog renders every row and scrolls exactly like upstream opencode.
   const [scrollTop, setScrollTop] = createSignal(0)
   const overscan = 20
   createEffect(() => {
+    if (!props.virtualize) return
     const frame = () => {
       if (!scroll || scroll.isDestroyed) return
       const top = scroll.scrollTop
@@ -340,6 +348,7 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
   })
   // The rows a group renders: [startIndex, endIndex) within its options.
   const windowFor = (offset: number, count: number) => {
+    if (!props.virtualize) return [0, count] as const
     const top = Math.floor(scrollTop())
     const first = top - overscan
     const last = top + height() + overscan
@@ -509,24 +518,24 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
 
   function scrollToSelection(center: boolean) {
     if (!scroll) return
-    // eisencode: rows are virtualized, so a child lookup no longer maps a flat position to a
-    // renderable. Compute the row's content-space y directly: every row occupies ROW_HEIGHT
-    // cells and every non-empty category header occupies one, matching rows() above.
-    let y = 0
+    // Every option renders exactly one child of the scrollbox (a virtualized hidden row keeps a
+    // spacer), so the child lookup maps a flat position to a renderable in both modes. `y` must be
+    // viewport-relative: scrollBy() is a relative scroll, and feeding it a content-space position
+    // added the absolute row offset on top of the current scroll, overshooting the viewport.
     let remaining = store.selected
-    let first = true
+    let index = 0
     for (const [category, options] of grouped()) {
-      if (category) y += first ? 1 : 2 // a non-first header adds its padding row plus its text row
-      first = false
+      if (category) index++
       if (remaining < options.length) {
-        y += remaining * ROW_HEIGHT
-        remaining = 0
+        index += remaining
         break
       }
-      y += options.length * ROW_HEIGHT
+      index += options.length
       remaining -= options.length
     }
-    // `y` is relative to the scrollbox, matching the child-position math this replaced.
+    const target = scroll.getChildren()[index]
+    if (!target) return
+    const y = target.y - scroll.y
     if (center) {
       const centerOffset = Math.floor(scroll.height / 2)
       scroll.scrollBy(y - centerOffset)

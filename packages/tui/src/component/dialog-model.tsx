@@ -240,6 +240,7 @@ function DialogConnectedModels(props: {
       ]}
       onFilter={setQuery}
       flat={true}
+      virtualize
       skipFilter={true}
       title={title()}
       current={local.model.standard()}
