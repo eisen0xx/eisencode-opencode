@@ -2,7 +2,7 @@ import type { ModelInfo } from "@eisencode/client"
 import { createMemo, createSignal, Show } from "solid-js"
 import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
-import { useDialog } from "../ui/dialog"
+import { DIALOG_LIST_INSET, useDialog } from "../ui/dialog"
 import { DialogIntegration } from "./dialog-integration"
 import { DialogVariant } from "./dialog-variant"
 import * as fuzzysort from "fuzzysort"
@@ -13,6 +13,7 @@ import { useLocation } from "../context/location"
 import { useNewDesigns } from "../config"
 import { DialogFreeModels } from "./dialog-model-free"
 import { FavoriteMarker, isFreeModel, prioritizeFavorites, sortModelOptions } from "./model-options"
+import { Spinner } from "./spinner"
 
 export function DialogModel(props: { integrationID?: string }) {
   const local = useLocal()
@@ -94,11 +95,86 @@ function DialogConnectedModels(props: {
   const isFavorite = (value: { providerID: string; modelID: string } | undefined) =>
     value !== undefined && favoriteKeys().has(`${value.providerID}/${value.modelID}`)
 
+  // Right after a sign-in, some providers are still discovering their models (a LiteLLM
+  // proxy's deployments), so an empty list says it is loading for a while before saying it
+  // is empty. Keep the integration-scoped view for that window instead of flashing an empty list.
+  const [discovering, setDiscovering] = createSignal(props.integrationID !== undefined)
+  if (props.integrationID) {
+    setTimeout(() => {
+      setDiscovering(false)
+    }, 10_000)
+  }
+
   const showExtra = createMemo(() => connected() && !props.integrationID)
+
+  // Built apart from the query so that typing reuses the same options and the list keeps its rows instead of
+  // rebuilding one per model on every key — this is the anti-flicker behavior from upstream opencode.
+  const modelOptions = createMemo(() =>
+    sortModelOptions(
+      models()
+        .filter((model) => model.status !== "deprecated")
+        .filter(
+          (model) =>
+            !props.integrationID ||
+            model.providerID === props.integrationID ||
+            providers().get(model.providerID)?.integrationID === props.integrationID,
+        )
+        // A model's faster and slower speeds are chosen with the speed selector.
+        // eisencode: isSpeed() does a linear catalog scan per row — over the full
+        // catalog that is 9000×9000 comparisons per keystroke (~200ms). The base
+        // lookup goes through modelIndex instead; only models that actually declare
+        // an experimental.speed.base (a handful) pay for the isSpeed fallback.
+        .filter((model) => {
+          const base = model.experimental?.speed?.base
+          if (base === undefined) return true
+          return !local.model.isSpeed({ providerID: model.providerID, modelID: model.id })
+        })
+        .map((model) => {
+          const provider = providers().get(model.providerID)
+          const value = { providerID: model.providerID, modelID: model.id }
+          const favorite = isFavorite(value)
+          return {
+            value,
+            providerID: model.providerID,
+            providerName: provider?.name ?? model.providerID,
+            title: model.name,
+            releaseDate: model.time.released,
+            description: newDesigns() ? undefined : favorite ? "(Favorite)" : undefined,
+            category: connected() ? (freeGroup(model) ? "Free" : (provider?.name ?? model.providerID)) : undefined,
+            footer: trailing(model, favorite),
+            // Search results name the provider inline. The trailing slot keeps the favorite marker instead of
+            // falling back to the provider name.
+            searchFooter: newDesigns() ? (trailing(model, favorite) ?? "") : undefined,
+            free: isFreeModel(model),
+            onSelect() {
+              props.onSelect(model.providerID, model.id)
+            },
+          }
+        }),
+      connected(),
+    ),
+  )
 
   const options = createMemo(() => {
     const needle = query().trim()
-    const showSections = showExtra() && needle.length === 0
+    if (needle) {
+      // eisencode: search over thousands of rows needs a bounded result set; the dialog renders
+      // only what fits anyway, and this keeps typing responsive.
+      const SEARCH_LIMIT = 500
+      const results = prioritizeFavorites(
+        sortModelOptions(
+          fuzzysort.go(needle, modelOptions(), { keys: ["title", "category"], limit: SEARCH_LIMIT }).map((item) => item.obj),
+          false,
+        ),
+        favoritePriority,
+      )
+      // Search results name the provider inline. Without a category, the trailing slot keeps the favorite marker
+      // instead of falling back to the provider name.
+      if (!newDesigns()) return results
+      return results.map((option) => ({ ...option, description: option.providerName, category: undefined }))
+    }
+
+    const showSections = showExtra()
     const favorites = connected() ? (newDesigns() ? favoritesAtOpen : local.model.favorite()) : []
     const recents = local.model.recent()
 
@@ -132,76 +208,20 @@ function DialogConnectedModels(props: {
       "Recent",
     )
 
-    const modelOptions = sortModelOptions(
-      models()
-        .filter((model) => model.status !== "deprecated")
-        .filter(
-          (model) =>
-            !props.integrationID ||
-            model.providerID === props.integrationID ||
-            providers().get(model.providerID)?.integrationID === props.integrationID,
-        )
-        // A model's faster and slower speeds are chosen with the speed selector.
-        // eisencode: isSpeed() does a linear catalog scan per row — over the full
-        // catalog that is 9000×9000 comparisons per keystroke (~200ms). The base
-        // lookup goes through modelIndex instead; only models that actually declare
-        // an experimental.speed.base (a handful) pay for the isSpeed fallback.
-        .filter((model) => {
-          const base = model.experimental?.speed?.base
-          if (base === undefined) return true
-          return !local.model.isSpeed({ providerID: model.providerID, modelID: model.id })
-        })
-        .map((model) => {
-          const provider = providers().get(model.providerID)
-          const value = { providerID: model.providerID, modelID: model.id }
-          const favorite = isFavorite(value)
-          return {
-            value,
-            providerID: model.providerID,
-            providerName: provider?.name ?? model.providerID,
-            title: model.name,
-            releaseDate: model.time.released,
-            description: newDesigns() ? undefined : favorite ? "(Favorite)" : undefined,
-            category: connected() ? (freeGroup(model) ? "Free" : (provider?.name ?? model.providerID)) : undefined,
-            footer: trailing(model, favorite),
-            free: isFreeModel(model),
-            onSelect() {
-              props.onSelect(model.providerID, model.id)
-            },
-          }
-        })
-        .filter((option) => {
-          if (!showSections) return true
-          const key = `${option.value.providerID}/${option.value.modelID}`
-          if (favoritePriority.has(key)) return false
-          return !recentKeys.has(key)
-        }),
-      connected(),
-    )
-    if (needle) {
-      // eisencode: search over thousands of rows needs a bounded result set; the dialog renders
-      // only what fits anyway, and this keeps typing responsive.
-      const SEARCH_LIMIT = 500
-      const results = prioritizeFavorites(
-        sortModelOptions(
-          fuzzysort.go(needle, modelOptions, { keys: ["title", "category"], limit: SEARCH_LIMIT }).map((item) => item.obj),
-          false,
-        ),
-        favoritePriority,
-      )
-      // Search results name the provider inline. Without a category, the trailing slot keeps the favorite marker
-      // instead of falling back to the provider name.
-      if (!newDesigns()) return results
-      return results.map((option) => ({ ...option, description: option.providerName, category: undefined }))
-    }
+    const listed = modelOptions().filter((option) => {
+      if (!showSections) return true
+      const key = `${option.value.providerID}/${option.value.modelID}`
+      if (favoritePriority.has(key)) return false
+      return !recentKeys.has(key)
+    })
 
-    if (!connected()) return prioritizeFavorites(modelOptions, favoritePriority)
+    if (!connected()) return prioritizeFavorites(listed, favoritePriority)
 
     return [
       ...favoriteOptions,
       ...recentOptions,
-      ...modelOptions.filter((option) => option.category !== "Free"),
-      ...modelOptions.filter((option) => option.category === "Free"),
+      ...listed.filter((option) => option.category !== "Free"),
+      ...listed.filter((option) => option.category === "Free"),
     ]
   })
 
@@ -239,11 +259,18 @@ function DialogConnectedModels(props: {
         },
       ]}
       onFilter={setQuery}
+      emptyView={
+        discovering() ? (
+          <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
+            <Spinner>Loading models…</Spinner>
+          </box>
+        ) : undefined
+      }
       flat={true}
       virtualize
       skipFilter={true}
       title={title()}
-      current={local.model.standard()}
+      current={local.model.current()}
     />
   )
 }
